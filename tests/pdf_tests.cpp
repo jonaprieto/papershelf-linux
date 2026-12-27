@@ -38,6 +38,13 @@ class PdfTests : public QObject {
         return mark;
     }
 
+    static bool edit(const QString &path, QList<MarkEdit> edits, QString *error, QList<MarkEdit> *done = nullptr) {
+        const bool good = PdfFile::edit(path, edits, error);
+        if (done)
+            *done = edits;
+        return good;
+    }
+
 private slots:
     void readsPagesTextAndInfo() {
         const QString path = sample("a.pdf", {.title = "On Shelves", .author = "Ada L.", .pages = {{"First page", "second line"}, {"Another"}}});
@@ -80,7 +87,7 @@ private slots:
         const QString path = sample("mark.pdf", {.pages = {{"Mark this passage please"}, {"Other"}}});
         const QByteArray before = bytes(path);
         QString error;
-        QVERIFY2(PdfFile::edit(path, {{MarkEdit::Add, highlight(path, "this passage", QString::fromUtf8("señal"))}}, &error), qPrintable(error));
+        QVERIFY2(edit(path, {{MarkEdit::Add, highlight(path, "this passage", QString::fromUtf8("señal"))}}, &error), qPrintable(error));
         QVERIFY(bytes(path).startsWith(before));
         QCOMPARE(QDir(m_dir.path()).entryList({".papershelf*"}, QDir::Files | QDir::Hidden).size(), 0);
         PdfFile file;
@@ -98,7 +105,7 @@ private slots:
     void theIdSurvivesANewColourAndNote() {
         const QString path = sample("id.pdf", {.pages = {{"Keep my name stable"}}});
         QString error;
-        QVERIFY(PdfFile::edit(path, {{MarkEdit::Add, highlight(path, "my name")}}, &error));
+        QVERIFY(edit(path, {{MarkEdit::Add, highlight(path, "my name")}}, &error));
         auto only = [&] {
             PdfFile file;
             file.open(path);
@@ -107,26 +114,45 @@ private slots:
         const Mark first = only();
         Mark changed = first;
         changed.colour = QColor("#8CC7FF");
-        QVERIFY2(PdfFile::edit(path, {{MarkEdit::Recolour, changed}}, &error), qPrintable(error));
+        QVERIFY2(edit(path, {{MarkEdit::Recolour, changed}}, &error), qPrintable(error));
         changed.note = "now with a note";
-        QVERIFY2(PdfFile::edit(path, {{MarkEdit::Note, changed}}, &error), qPrintable(error));
+        QVERIFY2(edit(path, {{MarkEdit::Note, changed}}, &error), qPrintable(error));
         const Mark last = only();
         QCOMPARE(last.id, first.id);
         QCOMPARE(last.shortId, first.shortId);
         QCOMPARE(last.colour.name().toUpper(), "#8CC7FF");
         QCOMPARE(last.note, "now with a note");
         QCOMPARE(last.quoted, "my name");
-        QVERIFY(PdfFile::edit(path, {{MarkEdit::Remove, last}}, &error));
+        QVERIFY(edit(path, {{MarkEdit::Remove, last}}, &error));
         QVERIFY(only().id.isEmpty());
-        QVERIFY(PdfFile::edit(path, {{MarkEdit::Add, last}}, &error));
+        QVERIFY(edit(path, {{MarkEdit::Add, last}}, &error));
         QCOMPARE(only().id, first.id);
+    }
+
+    void aNewMarkComesBackWithItsId() {
+        const QString path = sample("newid.pdf", {.pages = {{"Twice in the same place"}}});
+        QString error;
+        QList<MarkEdit> first, second;
+        QVERIFY(edit(path, {{MarkEdit::Add, highlight(path, "same")}}, &error, &first));
+        QVERIFY(edit(path, {{MarkEdit::Add, highlight(path, "same")}}, &error, &second));
+        PdfFile file;
+        QVERIFY(file.open(path));
+        const QList<Mark> marks = file.marks();
+        QCOMPARE(marks.size(), 2);
+        QCOMPARE(first[0].mark.id, marks[0].id);
+        QCOMPARE(second[0].mark.id, marks[1].id);
+        QVERIFY(second[0].mark.id.endsWith("-2"));
+        QVERIFY(edit(path, {second[0].inverse()}, &error));
+        file.close();
+        QVERIFY(file.open(path));
+        QCOMPARE(file.marks().value(0).id, first[0].mark.id);
     }
 
     void aMarkIsDrawnOnThePage() {
         const QString path = sample("draw.pdf", {.pages = {{"Colour behind these words"}}});
         const Mark mark = highlight(path, "behind these");
         QString error;
-        QVERIFY(PdfFile::edit(path, {{MarkEdit::Add, mark}}, &error));
+        QVERIFY(edit(path, {{MarkEdit::Add, mark}}, &error));
         PdfFile file;
         QVERIFY(file.open(path));
         const QImage page = file.render(0, 2);
@@ -138,7 +164,7 @@ private slots:
     void marksOnARotatedPageLandOnTheirWords() {
         const QString path = sample("rotated.pdf", {.pages = {{"Turned on its side"}}, .rotate = 90});
         QString error;
-        QVERIFY(PdfFile::edit(path, {{MarkEdit::Add, highlight(path, "on its")}}, &error));
+        QVERIFY(edit(path, {{MarkEdit::Add, highlight(path, "on its")}}, &error));
         PdfFile file;
         QVERIFY(file.open(path));
         QCOMPARE(file.pageSize(0), QSizeF(792, 612));
@@ -150,8 +176,8 @@ private slots:
         const Mark mine = highlight(path, "Mine");
         const Mark theirs = highlight(path, "theirs");
         QString error;
-        QVERIFY(PdfFile::edit(path, {{MarkEdit::Add, theirs}}, &error));
-        QVERIFY(PdfFile::edit(path, {{MarkEdit::Add, mine}}, &error));
+        QVERIFY(edit(path, {{MarkEdit::Add, theirs}}, &error));
+        QVERIFY(edit(path, {{MarkEdit::Add, mine}}, &error));
         PdfFile file;
         QVERIFY(file.open(path));
         QCOMPARE(file.marks().size(), 2);
@@ -163,11 +189,11 @@ private slots:
         Mark gone = highlight(path, "me");
         gone.id = "1-nothere";
         QString error;
-        QVERIFY(!PdfFile::edit(path, {{MarkEdit::Remove, gone}}, &error));
+        QVERIFY(!edit(path, {{MarkEdit::Remove, gone}}, &error));
         QVERIFY(!error.isEmpty());
         QCOMPARE(bytes(path), before);
         QVERIFY(QFile::setPermissions(path, QFile::ReadOwner));
-        QVERIFY(!PdfFile::edit(path, {{MarkEdit::Add, highlight(path, "Leave")}}, &error));
+        QVERIFY(!edit(path, {{MarkEdit::Add, highlight(path, "Leave")}}, &error));
         QCOMPARE(bytes(path), before);
         QCOMPARE(QDir(m_dir.path()).entryList({".papershelf*"}, QDir::Files | QDir::Hidden).size(), 0);
     }
@@ -177,7 +203,7 @@ private slots:
         const QString link = m_dir.filePath("link.pdf");
         QVERIFY(QFile::link(path, link));
         QString error;
-        QVERIFY(PdfFile::edit(link, {{MarkEdit::Add, highlight(path, "link")}}, &error));
+        QVERIFY(edit(link, {{MarkEdit::Add, highlight(path, "link")}}, &error));
         QVERIFY(QFileInfo(link).isSymLink());
         PdfFile file;
         QVERIFY(file.open(path));

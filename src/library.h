@@ -66,11 +66,13 @@ public:
     QList<Paper> papers();
     QString documentAt(const QString &path);
     QString ensureDocument(const Paper &paper);
+    bool saveDetails(const QString &path, const QString &title, const QString &author, int year);
     bool saveFacts(const Paper &paper);
     bool forgetFile(const QString &path);
     bool moveFile(const QString &from, const QString &to);
 
     bool saveText(const QString &documentId, const QString &markdown);
+    QString textOf(const QString &path, qsizetype limit);
     bool markTextStale(const QString &documentId);
     QStringList pathsWithoutText(int limit);
     int textCount();

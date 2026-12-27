@@ -87,6 +87,18 @@ private slots:
         QVERIFY(library.papers().isEmpty());
     }
 
+    void detailsTheUserTypedOutliveARescan() {
+        QTemporaryDir dir;
+        Library library(dir.filePath("l.sqlite"));
+        add(library, "/shelf/a.pdf", "LaTeX Title");
+        QVERIFY(library.saveDetails("/shelf/a.pdf", "The Real Title", "Ada", 1843));
+        add(library, "/shelf/a.pdf", "LaTeX Title Again");
+        const Paper paper = library.papers()[0];
+        QCOMPARE(paper.title, "The Real Title");
+        QCOMPARE(paper.author, "Ada");
+        QCOMPARE(paper.year, 1843);
+    }
+
     void aFailedTransactionChangesNothing() {
         QTemporaryDir dir;
         Library library(dir.filePath("l.sqlite"));

@@ -145,6 +145,12 @@ bool syncFile(const QString &path) {
 
 }
 
+QByteArray PdfFile::stamp(const QString &path) {
+    const Stamp stamp = stampOf(QFileInfo(path).canonicalFilePath());
+    return QByteArray::number(stamp.size) + ':' + QByteArray::number(stamp.seconds) + ':' + QByteArray::number(stamp.nanoseconds) + ':'
+        + QByteArray::number(stamp.inode);
+}
+
 QString MarkIds::fullId(int page, const QString &type, const QRectF &r) {
     QByteArray key = QByteArray::number(page + 1) + '|' + type.toUtf8() + '|';
     for (const double part : {r.x(), r.y(), r.width(), r.height()})
@@ -254,7 +260,7 @@ QImage PdfFile::render(int page, double scale) {
         loaded = fz_load_page(m_context, &m_document->super, page);
         const fz_rect box = fz_bound_page(m_context, loaded);
         const double pixels = double(box.x1 - box.x0) * double(box.y1 - box.y0) * scale * scale;
-        constexpr double most = 48e6;
+        constexpr double most = 24e6;
         if (pixels > most)
             scale *= std::sqrt(most / pixels);
         pixmap = fz_new_pixmap_from_page(m_context, loaded, fz_scale(float(scale), float(scale)),
@@ -298,6 +304,36 @@ PageText PdfFile::text(int page) {
         }
     }
     fz_drop_stext_page(m_context, structured);
+    return out;
+}
+
+QList<PageLink> PdfFile::links(int page) {
+    QList<PageLink> out;
+    if (!isOpen())
+        return out;
+    fz_page *loaded = nullptr;
+    fz_link *first = nullptr;
+    guarded([&] {
+        loaded = fz_load_page(m_context, &m_document->super, page);
+        first = fz_load_links(m_context, loaded);
+    });
+    for (const fz_link *link = first; link; link = link->next) {
+        PageLink entry;
+        entry.rect = QRectF(QPointF(link->rect.x0, link->rect.y0), QPointF(link->rect.x1, link->rect.y1));
+        if (fz_is_external_link(m_context, link->uri))
+            entry.uri = QString::fromUtf8(link->uri);
+        else
+            guarded([&] {
+                float x = 0;
+                float y = 0;
+                const fz_location place = fz_resolve_link(m_context, &m_document->super, link->uri, &x, &y);
+                entry.page = fz_page_number_from_location(m_context, &m_document->super, place);
+            });
+        if (!entry.uri.isEmpty() || (entry.page >= 0 && entry.page < m_pageCount))
+            out.append(entry);
+    }
+    fz_drop_link(m_context, first);
+    fz_drop_page(m_context, loaded);
     return out;
 }
 
@@ -437,7 +473,18 @@ QList<Mark> PdfFile::marks(bool withText) {
     return out;
 }
 
-bool PdfFile::apply(const MarkEdit &edit) {
+MarkEdit MarkEdit::inverse() const {
+    switch (kind) {
+    case Add:
+        return {Remove, mark, mark};
+    case Remove:
+        return {Add, mark, mark};
+    default:
+        return {kind, before, mark};
+    }
+}
+
+bool PdfFile::apply(MarkEdit &edit) {
     const Mark &wanted = edit.mark;
     pdf_page *page = nullptr;
     if (!guarded([&] { page = pdf_load_page(m_context, m_document, wanted.page); }))
@@ -508,11 +555,28 @@ bool PdfFile::apply(const MarkEdit &edit) {
         pdf_update_annot(m_context, target);
         keepRect(m_context, target, rect);
     });
+    if (done && edit.kind == MarkEdit::Add) {
+        QRectF raw;
+        guarded([&] { raw = rawRect(m_context, target); });
+        const QString id = MarkIds::fullId(wanted.page, wanted.type, raw);
+        int copies = 0;
+        for (pdf_annot *annot = pdf_first_annot(m_context, page); annot; annot = pdf_next_annot(m_context, annot)) {
+            const char *other = "";
+            guarded([&] {
+                other = pdf_string_from_annot_type(m_context, pdf_annot_type(m_context, annot));
+                raw = rawRect(m_context, annot);
+            });
+            copies += MarkIds::fullId(wanted.page, QString::fromLatin1(other), raw) == id;
+            if (annot == target)
+                break;
+        }
+        edit.mark.id = copies > 1 ? QStringLiteral("%1-%2").arg(id).arg(copies) : id;
+    }
     fz_drop_page(m_context, &page->super);
     return done;
 }
 
-bool PdfFile::edit(const QString &path, const QList<MarkEdit> &edits, QString *error) {
+bool PdfFile::edit(const QString &path, QList<MarkEdit> &edits, QString *error) {
     const QString original = QFileInfo(path).canonicalFilePath();
     if (original.isEmpty()) {
         *error = QStringLiteral("the file is no longer there");
@@ -549,7 +613,7 @@ bool PdfFile::edit(const QString &path, const QList<MarkEdit> &edits, QString *e
                 return false;
             }
             bool done = true;
-            for (const MarkEdit &edit : edits)
+            for (MarkEdit &edit : edits)
                 done = done && file.apply(edit);
             if (done) {
                 pdf_write_options options = pdf_default_write_options;

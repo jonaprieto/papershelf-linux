@@ -52,6 +52,15 @@ struct MarkEdit {
     enum Kind { Add, Remove, Recolour, Note };
     Kind kind = Add;
     Mark mark;
+    Mark before = {};
+
+    MarkEdit inverse() const;
+};
+
+struct PageLink {
+    QRectF rect;
+    QString uri;
+    int page = -1;
 };
 
 struct DocumentInfo {
@@ -89,18 +98,20 @@ public:
     QString pageLabel(int page);
     QImage render(int page, double scale);
     PageText text(int page);
+    QList<PageLink> links(int page);
     QList<OutlineEntry> outline();
     DocumentInfo info();
     QList<Mark> marks(bool withText = true);
 
     // Applies the edits to the file as it is on disk now and replaces it in
     // one step, so another program's changes are kept and a failure leaves the
-    // original as it was.
-    static bool edit(const QString &path, const QList<MarkEdit> &edits, QString *error);
+    // original as it was. A mark it adds comes back with its id.
+    static bool edit(const QString &path, QList<MarkEdit> &edits, QString *error);
+    static QByteArray stamp(const QString &path);
 
 private:
     template <typename F> bool guarded(F &&work);
-    bool apply(const MarkEdit &edit);
+    bool apply(MarkEdit &edit);
 
     fz_context *m_context = nullptr;
     pdf_document *m_document = nullptr;

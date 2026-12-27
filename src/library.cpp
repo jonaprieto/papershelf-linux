@@ -204,7 +204,8 @@ bool Library::transaction(const std::function<bool()> &work) {
 QList<Paper> Library::papers() {
     QList<Paper> out;
     Statement rows(*this, R"sql(
-SELECT f.path, f.root, f.byte_count, f.modified_ns, f.inode, f.page_count, f.year, f.locked, f.unreadable,
+SELECT f.path, f.root, f.byte_count, f.modified_ns, f.inode, f.page_count,
+       coalesce(json_extract(d.document_info, '$.year'), f.year), f.locked, f.unreadable,
        d.id, d.title, d.author, l.first_seen_at, r.page, r.updated_at, t.document_id IS NOT NULL
 FROM file_facts f JOIN locations l ON l.path = f.path JOIN documents d ON d.id = l.document_id
 LEFT JOIN reading_positions r ON r.document_id = d.id
@@ -251,11 +252,19 @@ QString Library::ensureDocument(const Paper &paper) {
                 return false;
         }
         return Statement(*this, R"sql(UPDATE documents SET last_seen_at = ?, byte_count = ?, page_count = ?,
-title = coalesce(?, title), author = coalesce(?, author) WHERE id = ?)sql")
+title = CASE WHEN json_extract(document_info, '$.edited') THEN title ELSE coalesce(?, title) END,
+author = CASE WHEN json_extract(document_info, '$.edited') THEN author ELSE coalesce(?, author) END WHERE id = ?)sql")
                    .bind(stamp).bind(paper.bytes).bind(paper.pages).bindOrNull(paper.title).bindOrNull(paper.author).bind(id).run()
             && Statement(*this, "UPDATE locations SET last_seen_at = ? WHERE path = ?").bind(stamp).bind(paper.path).run();
     });
     return good ? id : QString();
+}
+
+bool Library::saveDetails(const QString &path, const QString &title, const QString &author, int year) {
+    return Statement(*this, R"sql(UPDATE documents SET title = ?, author = ?,
+document_info = json_set(document_info, '$.edited', json('true'), '$.year', nullif(?, 0))
+WHERE id = (SELECT document_id FROM locations WHERE path = ?))sql")
+        .bindOrNull(title).bindOrNull(author).bind(year).bind(path).run();
 }
 
 bool Library::saveFacts(const Paper &paper) {
@@ -288,6 +297,13 @@ ON CONFLICT(document_id) DO UPDATE SET markdown = excluded.markdown, extracted_a
 format = excluded.format)sql")
         .bind(documentId).bind(clipped ? markdown.left(longestText) : markdown).bind(now())
         .bind(clipped ? QStringLiteral("markdown-v1-clipped") : QStringLiteral("markdown-v1")).run();
+}
+
+QString Library::textOf(const QString &path, qsizetype limit) {
+    Statement find(*this, R"sql(SELECT substr(t.markdown, 1, ?) FROM extracted_text t JOIN locations l ON l.document_id = t.document_id
+WHERE l.path = ?)sql");
+    find.bind(qint64(limit)).bind(path);
+    return find.next() ? find.text(0) : QString();
 }
 
 bool Library::markTextStale(const QString &documentId) {
