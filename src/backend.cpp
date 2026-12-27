@@ -483,6 +483,13 @@ void Backend::removeSource(const QString &path) {
     m_settings.set("sources", sources);
 }
 
+QString Backend::whyUnreadable(const QString &path) {
+    QFile file(path);
+    if (file.open(QIODevice::ReadOnly) && file.read(40).startsWith("version https://git-lfs.github.com/"))
+        return tr("Not downloaded (Git LFS)");
+    return tr("Can't be read");
+}
+
 void Backend::rescan() { QMetaObject::invokeMethod(m_indexer, &Indexer::rescan); }
 
 void Backend::clearCovers() {

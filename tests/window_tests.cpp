@@ -1,6 +1,8 @@
 #include <QtTest>
 
 #include <QQmlApplicationEngine>
+#include <QPainter>
+#include <QPdfWriter>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -417,6 +419,25 @@ private slots:
         QVERIFY(app.at("markHint")->mapToScene({}).y() > app.at("markBar")->mapToScene({}).y() + app.at("markBar")->height());
         QTest::mouseMove(app.window, {5, 300});
         QTRY_VERIFY(!app.at("markHint")->isVisible());
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void coversShowWholePagesAndSayWhatIsMissing() {
+        App app;
+        app.papers();
+        {
+            QPdfWriter writer(app.shelf("slide.pdf"));
+            writer.setPageSize(QPageSize(QSizeF(400, 75), QPageSize::Point));
+            QPainter(&writer).drawText(100, 100, "wide");
+        }
+        write(app.shelf("pointer.pdf"), "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 9\n");
+        app.start();
+        app.backend->addSources({app.shelf("")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 5);
+        QTRY_COMPARE_WITH_TIMEOUT(app.at("cover slide.pdf")->property("status").toInt(), 1, 5000);
+        QTRY_COMPARE(app.at("cover slide.pdf")->property("fillMode").toInt(), 1);
+        QTRY_COMPARE(app.at("cover sets.pdf")->property("fillMode").toInt(), 2);
+        QCOMPARE(app.at("why pointer.pdf")->property("text").toString(), "Not downloaded (Git LFS)");
         QCOMPARE(app.warnings, QStringList());
     }
 

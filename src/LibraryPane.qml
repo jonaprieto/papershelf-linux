@@ -83,12 +83,15 @@ Item {
                 visible: cover.width > 60
             }
         }
+        Rectangle { anchors.fill: parent; color: "white"; visible: picture.status === Image.Ready }
         Image {
             id: picture
             anchors.fill: parent
             asynchronous: true
-            fillMode: Image.PreserveAspectCrop
-            verticalAlignment: Image.AlignTop
+            readonly property real tall: implicitHeight / Math.max(1, implicitWidth)
+            objectName: "cover " + cover.path.split("/").pop()
+            fillMode: tall > 1.15 && tall < 1.6 ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+            verticalAlignment: fillMode === Image.PreserveAspectCrop ? Image.AlignTop : Image.AlignVCenter
             mipmap: true
             source: cover.path === "" || cover.locked || cover.broken ? "" : "image://cover/" + cover.stamp + "/" + encodeURIComponent(cover.path)
         }
@@ -243,8 +246,9 @@ Item {
                         anchors { left: picture.left; right: picture.right; top: picture.bottom; topMargin: 5 }
                         Label { width: parent.width; text: cell.title; font.pixelSize: 12; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; lineHeight: 0.95 }
                         Label {
+                            objectName: "why " + cell.path.split("/").pop()
                             width: parent.width
-                            text: cell.locked ? qsTr("Needs a password") : cell.unreadable ? qsTr("Can't be read") : cell.author + (cell.year > 0 ? (cell.author !== "" ? " · " : "") + cell.year : "")
+                            text: cell.locked ? qsTr("Needs a password") : cell.unreadable ? backend.whyUnreadable(cell.path) : cell.author + (cell.year > 0 ? (cell.author !== "" ? " · " : "") + cell.year : "")
                             font.pixelSize: 11
                             opacity: 0.55
                             elide: Text.ElideRight
@@ -335,7 +339,7 @@ Item {
                             Label { Layout.fillWidth: true; text: row.title; elide: Text.ElideRight; font.pixelSize: 13 }
                             Label {
                                 Layout.fillWidth: true
-                                text: row.locked ? qsTr("Needs a password") : row.unreadable ? qsTr("Can't be read") : row.author !== "" ? row.author : row.fileName
+                                text: row.locked ? qsTr("Needs a password") : row.unreadable ? backend.whyUnreadable(row.path) : row.author !== "" ? row.author : row.fileName
                                 elide: Text.ElideRight
                                 font.pixelSize: 11
                                 opacity: 0.6

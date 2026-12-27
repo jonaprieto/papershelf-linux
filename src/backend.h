@@ -131,6 +131,7 @@ public:
     Q_INVOKABLE void prepareQuestion(const QString &kind);
     Q_INVOKABLE void keepAnswer();
 
+    Q_INVOKABLE static QString whyUnreadable(const QString &path);
     Q_INVOKABLE void copy(const QString &text, const QString &what = {});
     Q_INVOKABLE void copyNotes();
     Q_INVOKABLE void exportNotes();
