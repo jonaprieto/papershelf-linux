@@ -88,7 +88,14 @@ QImage PageImages::coloured(QImage image, const QString &colour) {
     if (image.isNull() || colour == "normal")
         return image;
     if (colour == "night") {
-        image.invertPixels();
+        for (int y = 0; y < image.height(); ++y) {
+            auto *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+            for (int x = 0; x < image.width(); ++x) {
+                const auto [least, most] = std::minmax({qRed(line[x]), qGreen(line[x]), qBlue(line[x])});
+                const int shift = 255 - least - most;
+                line[x] = qRgb(qRed(line[x]) + shift, qGreen(line[x]) + shift, qBlue(line[x]) + shift);
+            }
+        }
         return image;
     }
     const bool sepia = colour == "sepia";

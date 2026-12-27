@@ -280,6 +280,11 @@ private slots:
         QImage white(2, 2, QImage::Format_RGB32);
         white.fill(Qt::white);
         QCOMPARE(PageImages::coloured(white, "night").pixelColor(0, 0), QColor(Qt::black));
+        QImage marked(1, 1, QImage::Format_RGB32);
+        marked.fill(QColor("#FFD94D"));
+        const QColor night = PageImages::coloured(marked, "night").pixelColor(0, 0);
+        QCOMPARE(night.hslHue(), QColor("#FFD94D").hslHue());
+        QVERIFY(night.lightness() < 100);
         QCOMPARE(PageImages::coloured(white, "sepia").pixelColor(0, 0), QColor(250, 237, 209));
         QCOMPARE(PageImages::coloured(white, "normal").pixelColor(0, 0), QColor(Qt::white));
     }
