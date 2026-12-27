@@ -2,6 +2,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QThread>
+#include <QThreadPool>
 
 #include "pdf.h"
 #include "samples.h"
@@ -247,6 +248,29 @@ private slots:
             delete thread;
         }
         QCOMPARE(good.load(), 80);
+    }
+
+    void papersAreReadFromManyThreadsAtOnce() {
+        QTemporaryDir dir;
+        Sample sample;
+        sample.shaded = true;
+        sample.pages = QList<QStringList>(20, QStringList{"Shaded page"});
+        QThreadPool pool;
+        pool.setMaxThreadCount(16);
+        std::atomic<int> read = 0;
+        for (int i = 0; i < 160; ++i) {
+            const QString path = dir.filePath(QStringLiteral("%1.pdf").arg(i));
+            QVERIFY(writeSample(path, sample));
+            pool.start([path, &read] {
+                PdfFile file;
+                file.open(path);
+                for (int page = 0; page < file.pageCount(); ++page)
+                    if (file.text(page).text.contains("Shaded page") && !file.render(page, 0.3).isNull())
+                        ++read;
+            });
+        }
+        pool.waitForDone();
+        QCOMPARE(read.load(), 160 * 20);
     }
 };
 

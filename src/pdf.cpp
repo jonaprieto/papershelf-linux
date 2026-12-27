@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <mutex>
 #include <vector>
 
 #include <fcntl.h>
@@ -25,23 +24,13 @@
 
 namespace {
 
-std::mutex locks[FZ_LOCK_MAX];
-std::mutex cloning;
-
-void lockIt(void *, int lock) { locks[lock].lock(); }
-void unlockIt(void *, int lock) { locks[lock].unlock(); }
-
 fz_context *newContext() {
-    static fz_context *base = [] {
-        static const fz_locks_context callbacks{nullptr, lockIt, unlockIt};
-        fz_context *context = fz_new_context(nullptr, &callbacks, 128u << 20);
-        fz_register_document_handlers(context);
-        fz_set_warning_callback(context, [](void *, const char *) {}, nullptr);
-        fz_set_error_callback(context, [](void *, const char *) {}, nullptr);
-        return context;
-    }();
-    const std::lock_guard guard(cloning);
-    return fz_clone_context(base);
+    fz_context *context = fz_new_context(nullptr, nullptr, 48u << 20);
+    if (!context)
+        qFatal("MuPDF could not start");
+    fz_set_warning_callback(context, [](void *, const char *) {}, nullptr);
+    fz_set_error_callback(context, [](void *, const char *) {}, nullptr);
+    return context;
 }
 
 QRectF toRect(const fz_quad &quad) {

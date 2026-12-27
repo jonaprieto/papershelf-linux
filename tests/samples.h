@@ -9,6 +9,7 @@ struct Sample {
     QString author = {};
     QList<QStringList> pages{{"Hello world"}};
     int rotate = 0;
+    bool shaded = false;
 };
 
 inline bool writeSample(const QString &path, const Sample &sample) {
@@ -34,8 +35,15 @@ inline bool writeSample(const QString &path, const Sample &sample) {
         for (const QString &line : sample.pages[i])
             content += "(" + escaped(line) + ") Tj T*\n";
         content += "ET";
+        QByteArray shadings;
+        for (int n = 0; sample.shaded && n < 12; ++n) {
+            const QByteArray name = "S" + QByteArray::number(n);
+            content += "\n/" + name + " sh";
+            shadings += "/" + name + " << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 " + QByteArray::number(100 + n + i * 12)
+                + " 100] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> ";
+        }
         object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Rotate " + QByteArray::number(sample.rotate)
-               + " /Resources << /Font << /F1 3 0 R >> >> /Contents " + QByteArray::number(6 + i * 2) + " 0 R >>");
+               + " /Resources << /Font << /F1 3 0 R >> /Shading << " + shadings + " >> >> /Contents " + QByteArray::number(6 + i * 2) + " 0 R >>");
         object("<< /Length " + QByteArray::number(content.size()) + " >>\nstream\n" + content + "\nendstream");
     }
     const qsizetype table = out.size();
