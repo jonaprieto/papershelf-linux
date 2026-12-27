@@ -5,12 +5,12 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 960
-    height: 680
-    minimumWidth: 640
-    minimumHeight: 460
+    width: 1200
+    height: 800
+    minimumWidth: 560
+    minimumHeight: 420
     visible: true
-    title: "PaperShelf"
+    title: backend.current ? backend.current.title + " - PaperShelf" : "PaperShelf"
     color: theme.background
 
     Material.theme: theme.light ? Material.Light : Material.Dark
@@ -19,92 +19,291 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property bool reading: backend.current !== null
+    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || meanings.visible || question.visible
+    readonly property bool typing: activeFocusItem !== null && activeFocusItem["cursorPosition"] !== undefined && activeFocusItem["readOnly"] !== true
+    readonly property alias reader: readerPane
+    readonly property QtObject paper: backend.current
+    readonly property color pageColour: ({ "sepia": "#faedd1", "tint": "#6b665c", "night": "#000000" })[backend.settings.pageColour] || "#ffffff"
+    property bool presenting: false
+    property int before: Window.Windowed
 
-    Shortcut { sequence: "?"; onActivated: help.opened ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; onActivated: Qt.quit() }
-    Shortcut { sequence: "Space"; onActivated: backend.primaryAction() }
+    onPaperChanged: {
+        if (!paper && presenting)
+            present(false)
+        Qt.callLater(() => paper ? reader.focusPages() : library.focusList())
+    }
 
-    // Right-to-left languages mirror the window; the Translator sets the
-    // application's layout direction.
+    function say(text) { toast.show(text) }
+    function openSettings(pane) { if (pane) settingsPanel.pane = pane; settingsPanel.open() }
+    function editDetails(path) { if (path) detailsPanel.edit(path) }
+    function confirm(text, action, then) { question.text = text; question.action = action; question.then = then; question.open() }
+    function markedSnippet(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\u0002/g, "<b>").replace(/\u0003/g, "</b>")
+    }
+    function present(on) {
+        if (on === presenting)
+            return
+        if (on)
+            before = win.visibility
+        presenting = on
+        win.visibility = on ? Window.FullScreen : before
+        reader.focusPages()
+    }
+    function stepOut() {
+        const doc = backend.current
+        if (presenting)
+            present(false)
+        else if (doc && doc.hasSelection)
+            doc.clearSelection()
+        else if (doc && doc.selectedMark !== "")
+            doc.selectedMark = ""
+        else if (reader.armed !== "" && doc)
+            reader.armed = ""
+        else if (doc)
+            backend.currentIndex = -1
+        else if (backend.shelf.query !== "")
+            backend.shelf.query = ""
+        else
+            library.focusList()
+    }
+
+    function run(id) {
+        const doc = backend.current
+        const ready = doc !== null && doc.ready
+        const settings = backend.settings
+        const path = doc ? doc.path : library.selectedPath
+        if (id.startsWith("highlight")) { reader.mark(parseInt(id.substring(9)) - 1); return }
+        switch (id) {
+        case "palette": finder.show(""); break
+        case "focusSearch": backend.currentIndex = -1; library.focusSearch(); break
+        case "showLibrary": backend.currentIndex = -1; break
+        case "nextTab": if (backend.tabs.length > 0) backend.currentIndex = (backend.currentIndex + 1) % backend.tabs.length; break
+        case "previousTab": if (backend.tabs.length > 0) backend.currentIndex = (Math.max(backend.currentIndex, 0) + backend.tabs.length - 1) % backend.tabs.length; break
+        case "back": if (ready) reader.step(-1); break
+        case "forward": if (ready) reader.step(1); break
+        case "shortcuts": shortcuts.open(); break
+        case "openSettings": openSettings(""); break
+        case "quit": win.close(); break
+        case "viewCovers": settings.viewMode = "covers"; break
+        case "viewList": settings.viewMode = "list"; break
+        case "toggleSidebar": settings.sidebarShown = !settings.sidebarShown; break
+        case "toggleContents": settings.contentsShown = !settings.contentsShown; break
+        case "toggleNotes": settings.notesShown = !settings.notesShown; break
+        case "presentation": present(!presenting); break
+        case "fullScreen": win.visibility = win.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen; break
+        case "pageColourNormal": settings.pageColour = "normal"; break
+        case "pageColourSepia": settings.pageColour = "sepia"; break
+        case "pageColourTint": settings.pageColour = "tint"; break
+        case "pageColourNight": settings.pageColour = "night"; break
+        case "findInDocument": reader.contentsRail.find(); break
+        case "findNext": if (ready) doc.stepHit(1); break
+        case "findPrevious": if (ready) doc.stepHit(-1); break
+        case "goToPage": finder.show(":"); break
+        case "nextPage": reader.turn(1); break
+        case "previousPage": reader.turn(-1); break
+        case "firstPage": reader.goToPage(0, true); break
+        case "lastPage": if (ready) reader.goToPage(doc.pageCount - 1, true); break
+        case "zoomIn": reader.zoom(1.15); break
+        case "zoomOut": reader.zoom(1 / 1.15); break
+        case "fitWidth": reader.fit("width"); break
+        case "fitPage": reader.fit("page"); break
+        case "actualSize": reader.fit("actual"); break
+        case "toggleBookmark": backend.toggleBookmark(); break
+        case "showBookmarks": settings.contentsMode = "bookmarks"; settings.contentsShown = true; break
+        case "showOutline": settings.contentsMode = "outline"; settings.contentsShown = true; break
+        case "showThumbnails": settings.contentsMode = "pages"; settings.contentsShown = true; break
+        case "closeTab": backend.closeTab(backend.currentIndex); break
+        case "closeAllTabs": backend.closeAllTabs(); break
+        case "armHighlighter": if (ready && doc.canMark) reader.armed = reader.armed === "" ? reader.lastStyle() : ""; else if (ready) say(doc.whyNoMarks); break
+        case "addNote": reader.writeNote(); break
+        case "reply": if (ready && doc.selectedMark !== "") { settings.notesShown = true; reader.notesRail.edit("reply") } break
+        case "askAI": askPanel.ask("selection"); break
+        case "askNotes": askPanel.ask("notes"); break
+        case "askPaper": askPanel.ask("paper"); break
+        case "meanings": if (doc) meanings.open(); break
+        case "nextMark": if (ready) doc.stepMark(1, reader.notesRail.onlyStyle); break
+        case "previousMark": if (ready) doc.stepMark(-1, reader.notesRail.onlyStyle); break
+        case "deleteMark": if (ready && doc.selectedMark !== "") doc.deleteMark(doc.selectedMark); break
+        case "deleteAllMarks": if (ready && doc.marks.length > 0) confirm(qsTr("Delete every mark and note in this paper? You can undo it until you close the tab."), qsTr("Delete"), () => doc.deleteAllMarks()); break
+        case "copyText": if (ready) backend.copy(doc.hasSelection ? doc.selectedText : doc.mark(doc.selectedMark).quoted || ""); break
+        case "undo": if (ready) doc.undo(); break
+        case "redo": if (ready) doc.redo(); break
+        case "copyNotes": backend.copyNotes(); break
+        case "exportNotes": backend.exportNotes(); break
+        case "openNotesFile": backend.openNotesFile(); break
+        case "openFile": backend.pickFile(); break
+        case "addSource": backend.pickFolder(); break
+        case "refresh": backend.rescan(); break
+        case "openSelected": library.openSelected(); break
+        case "clearFilters": backend.shelf.clear(); break
+        case "editDetails": editDetails(path); break
+        case "showInFiles": if (path !== "") backend.showInFiles(path); break
+        case "copyPath": backend.copy(path); break
+        case "copyName": backend.copy(path.substring(path.lastIndexOf("/") + 1)); break
+        }
+    }
+
+    Instantiator {
+        model: backend.commands.bindings
+        delegate: Shortcut {
+            required property var modelData
+            sequence: modelData.sequence
+            enabled: !win.blocked && !(modelData.plain && win.typing) && (modelData.scope === "anywhere" || modelData.scope === "reader" === win.reading)
+            onActivated: win.run(modelData.id)
+        }
+    }
+    Shortcut { sequence: "Escape"; enabled: !win.blocked && !win.typing; onActivated: win.stepOut() }
+
+    Connections {
+        target: backend
+        function onMessage(text) { win.say(text) }
+        function onRaiseWanted() { win.show(); win.raise(); win.requestActivate() }
+    }
+
     Item {
         anchors.fill: parent
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        // The app's one job goes here.
         ColumnLayout {
-            anchors.centerIn: parent
-            spacing: 24
+            anchors.fill: parent
+            spacing: 0
 
-            Label {
-                objectName: "count"
-                Layout.alignment: Qt.AlignHCenter
-                text: qsTr("%Ln presses", "", backend.count)
-                font.pixelSize: 32
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                visible: !win.presenting
+                color: theme.background
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    spacing: 2
+
+                    IconBtn { glyph: "sidebar"; visible: !win.reading; chosen: backend.settings.sidebarShown; tip: qsTr("Sidebar"); onClicked: win.run("toggleSidebar") }
+                    Btn { text: qsTr("Library"); chosen: !win.reading; onClicked: backend.currentIndex = -1 }
+
+                    ListView {
+                        id: tabs
+                        objectName: "tabs"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        orientation: ListView.Horizontal
+                        layoutDirection: win.rightToLeft ? Qt.RightToLeft : Qt.LeftToRight
+                        spacing: 2
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: backend.tabs
+                        currentIndex: backend.currentIndex
+                        highlightMoveDuration: 0
+                        delegate: AbstractButton {
+                            id: tab
+                            required property int index
+                            required property var modelData
+                            readonly property bool current: index === backend.currentIndex
+                            objectName: "tab" + index
+                            width: Math.max(90, Math.min(210, (tabs.width - tabs.count * 2) / Math.max(1, tabs.count)))
+                            height: ListView.view ? ListView.view.height : 40
+                            topInset: 5
+                            bottomInset: 5
+                            focusPolicy: Qt.NoFocus
+                            Accessible.name: modelData ? modelData.title : ""
+                            onClicked: backend.currentIndex = index
+                            background: Rectangle { radius: Math.min(6, theme.radius); color: tab.current ? theme.raised : tab.hovered ? theme.sunken : "transparent"; border.color: tab.current ? theme.line : "transparent" }
+                            contentItem: RowLayout {
+                                spacing: 2
+                                Label { Layout.fillWidth: true; Layout.leftMargin: 8; text: tab.modelData ? tab.modelData.title : ""; elide: Text.ElideRight; font.pixelSize: 12; opacity: tab.current ? 1 : 0.7 }
+                                IconBtn { glyph: "close"; size: 11; implicitWidth: 22; implicitHeight: 22; visible: tab.hovered || tab.current; tip: qsTr("Close"); onClicked: backend.closeTab(tab.index) }
+                            }
+                            TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: backend.closeTab(tab.index) }
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 700
+                            ToolTip.text: modelData ? modelData.title + "\n" + backend.shortPath(modelData.path) : ""
+                        }
+                    }
+
+                    IconBtn { glyph: "search"; tip: qsTr("Papers and commands") + "  " + backend.commands.keysOf("palette"); onClicked: finder.show("") }
+                    IconBtn { glyph: "gear"; tip: qsTr("Settings"); onClicked: win.openSettings("") }
+                }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: theme.line }
             }
 
-            Button {
-                id: countButton
-                objectName: "countButton"
-                Layout.alignment: Qt.AlignHCenter
-                text: qsTr("Count")
-                highlighted: true
-                // Material.roundedScale isn't inherited, and takes a binding,
-                // not a literal number.
-                Material.roundedScale: theme.radius
-                focusPolicy: Qt.NoFocus
-                onClicked: backend.primaryAction()
-                // A highlighted button colors its caption by Material's own
-                // rule, not Material.foreground, so it can't read on every accent.
-                contentItem: Label {
-                    text: countButton.text
-                    font: countButton.font
-                    color: theme.accentForeground
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                Sidebar {
+                    id: sidebar
+                    readonly property bool shown: backend.settings.sidebarShown && !win.reading
+                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                    width: shown ? Math.min(backend.settings.sidebarWidth, parent.width * 0.45) : 0
+                    visible: shown
+                    onChosen: { backend.currentIndex = -1; library.focusList() }
+                }
+                Splitter { key: "sidebarWidth"; visible: sidebar.shown; anchors { left: sidebar.right; leftMargin: -4; top: parent.top; bottom: parent.bottom } }
+                LibraryPane {
+                    id: library
+                    anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: parent.bottom }
+                    visible: !win.reading
+                }
+                ReaderPane {
+                    id: readerPane
+                    anchors.fill: parent
+                    visible: win.reading
+                    doc: win.paper
+                    presenting: win.presenting
+                }
+                DropArea {
+                    anchors.fill: parent
+                    keys: ["text/uri-list"]
+                    onDropped: drop => backend.dropped(drop.urls)
                 }
             }
+        }
+
+        Rectangle {
+            id: toast
+            objectName: "toast"
+            property string text: ""
+            function show(message) { text = message; fade.restart(); opacity = 1 }
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 20 }
+            width: Math.min(toastLabel.implicitWidth + 32, parent.width - 40)
+            height: toastLabel.implicitHeight + 18
+            radius: Math.min(8, theme.radius)
+            color: theme.foreground
+            opacity: 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Timer { id: fade; interval: 2200 + toast.text.length * 35; onTriggered: toast.opacity = 0 }
+            Label { id: toastLabel; anchors.centerIn: parent; width: Math.min(implicitWidth, toast.parent.width - 72); text: toast.text; color: theme.background; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 13; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
         }
     }
 
-    Popup {
-        id: help
-        objectName: "help"
+    PalettePanel { id: finder; objectName: "palette" }
+    ShortcutsPanel { id: shortcuts; objectName: "help" }
+    SettingsPanel { id: settingsPanel; objectName: "settings" }
+    AskPanel { id: askPanel; objectName: "ask" }
+    DetailsPanel { id: detailsPanel; objectName: "details" }
+    MeaningsPanel { id: meanings; objectName: "meanings"; doc: win.paper }
+    Panel {
+        id: question
+        objectName: "confirm"
+        property string text: ""
+        property string action: ""
+        property var then: null
         anchors.centerIn: Overlay.overlay
-        modal: true
-        focus: true
-        padding: 24
-        background: Rectangle {
-            color: theme.background
-            border.color: theme.colors.selection
-            radius: theme.radius
-        }
-
-        ColumnLayout {
-            spacing: 8
-            // A popup is not an Item and doesn't inherit the window's
-            // mirroring, so its content opts in.
+        width: Math.min(420, win.width - 40)
+        contentItem: ColumnLayout {
+            spacing: 16
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
-
-            Repeater {
-                model: [
-                    { keys: "Space", action: qsTr("Count one more") },
-                    { keys: "?", action: qsTr("Show or hide the shortcuts") },
-                    { keys: "Q", action: qsTr("Quit") }
-                ]
-                delegate: RowLayout {
-                    required property var modelData
-                    spacing: 24
-
-                    Label {
-                        Layout.preferredWidth: 64
-                        text: modelData.keys
-                        color: theme.accent
-                        font.bold: true
-                    }
-                    Label { text: modelData.action }
-                }
+            Label { Layout.fillWidth: true; text: question.text; wrapMode: Text.Wrap; font.pixelSize: 14 }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Btn { text: qsTr("Cancel"); onClicked: question.close() }
+                Btn { objectName: "confirmYes"; primary: true; text: question.action; onClicked: { question.close(); question.then() } }
             }
         }
     }

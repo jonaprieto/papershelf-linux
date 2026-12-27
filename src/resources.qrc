@@ -1,8 +1,30 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="Area.qml">Area.qml</file>
+        <file alias="AskPanel.qml">AskPanel.qml</file>
+        <file alias="Btn.qml">Btn.qml</file>
+        <file alias="Choice.qml">Choice.qml</file>
+        <file alias="ContentsRail.qml">ContentsRail.qml</file>
+        <file alias="DetailsPanel.qml">DetailsPanel.qml</file>
+        <file alias="Field.qml">Field.qml</file>
+        <file alias="Glyph.qml">Glyph.qml</file>
+        <file alias="IconBtn.qml">IconBtn.qml</file>
+        <file alias="KeyList.qml">KeyList.qml</file>
+        <file alias="LibraryPane.qml">LibraryPane.qml</file>
         <file alias="Main.qml">Main.qml</file>
+        <file alias="MarkBar.qml">MarkBar.qml</file>
+        <file alias="MeaningsPanel.qml">MeaningsPanel.qml</file>
+        <file alias="NotesRail.qml">NotesRail.qml</file>
+        <file alias="PalettePanel.qml">PalettePanel.qml</file>
+        <file alias="Panel.qml">Panel.qml</file>
+        <file alias="ReaderPane.qml">ReaderPane.qml</file>
+        <file alias="SettingsPanel.qml">SettingsPanel.qml</file>
+        <file alias="ShortcutsPanel.qml">ShortcutsPanel.qml</file>
+        <file alias="Sidebar.qml">Sidebar.qml</file>
+        <file alias="Splitter.qml">Splitter.qml</file>
+        <file alias="StylesEditor.qml">StylesEditor.qml</file>
         <file alias="papershelf.svg">../share/papershelf.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
-        <file alias="i18n/da.json">i18n/da.json</file>
+        <file alias="i18n/es.json">i18n/es.json</file>
     </qresource>
 </RCC>

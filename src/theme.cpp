@@ -166,6 +166,13 @@ Theme::Palette Theme::readThemeColors(const QString &path) {
     return palette;
 }
 
+QColor Theme::mixed(float share) const {
+    const QColor back = background();
+    const QColor front = foreground();
+    return QColor::fromRgbF(back.redF() + (front.redF() - back.redF()) * share, back.greenF() + (front.greenF() - back.greenF()) * share,
+                            back.blueF() + (front.blueF() - back.blueF()) * share);
+}
+
 QColor Theme::color(const QString &key) const {
     if (const auto it = m_colors.constFind(key); it != m_colors.constEnd())
         return *it;

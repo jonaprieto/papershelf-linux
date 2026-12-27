@@ -1,0 +1,23 @@
+// Adapted from Omacut, Copyright (c) 2026 David Heinemeier Hansson, MIT License.
+#pragma once
+
+#include <QObject>
+#include <QStringList>
+
+class FilePicker : public QObject {
+    Q_OBJECT
+
+public:
+    explicit FilePicker(QObject *parent = nullptr) : QObject(parent) {}
+    virtual ~FilePicker() = default;
+
+    virtual void openPapers() = 0;
+    virtual void addFolders() = 0;
+    virtual void saveMarkdown(const QString &suggestedPath) = 0;
+
+signals:
+    void papersChosen(const QStringList &paths);
+    void foldersChosen(const QStringList &paths);
+    void saveChosen(const QString &path);
+    void failed(const QString &message);
+};

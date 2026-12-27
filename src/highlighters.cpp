@@ -37,11 +37,11 @@ QColor overlaid(const QColor &base, const QJsonObject &values) {
 QList<HighlightStyle> Highlighters::defaults() {
     auto id = [](int n) { return QStringLiteral("00000000-0000-0000-0000-00000000000%1").arg(n); };
     return {
-        {id(1), QColor::fromRgbF(1.00f, 0.85f, 0.30f), QStringLiteral("Worth remembering")},
-        {id(2), QColor::fromRgbF(0.55f, 0.87f, 0.55f), QStringLiteral("Agree, or confirmed")},
-        {id(3), QColor::fromRgbF(0.55f, 0.78f, 1.00f), QStringLiteral("Definition or key term")},
-        {id(4), QColor::fromRgbF(1.00f, 0.65f, 0.75f), QStringLiteral("Disagree, or doubtful")},
-        {id(5), QColor::fromRgbF(0.78f, 0.66f, 1.00f), QStringLiteral("Follow up")},
+        {id(1), QColor::fromRgbF(1.00f, 0.85f, 0.30f), tr("Worth remembering")},
+        {id(2), QColor::fromRgbF(0.55f, 0.87f, 0.55f), tr("Agree, or confirmed")},
+        {id(3), QColor::fromRgbF(0.55f, 0.78f, 1.00f), tr("Definition or key term")},
+        {id(4), QColor::fromRgbF(1.00f, 0.65f, 0.75f), tr("Disagree, or doubtful")},
+        {id(5), QColor::fromRgbF(0.78f, 0.66f, 1.00f), tr("Follow up")},
     };
 }
 

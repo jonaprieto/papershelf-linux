@@ -1,0 +1,110 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+Panel {
+    id: panel
+    property var rows: []
+
+    function show(text) {
+        open()
+        field.text = text
+        refresh()
+        field.forceActiveFocus()
+        field.cursorPosition = text.length
+    }
+    function refresh() {
+        const text = field.text.trim()
+        const inReader = backend.current !== null
+        const out = []
+        if (text.startsWith(":")) {
+            const page = inReader ? backend.current.pageForLabel(text.substring(1)) : -1
+            if (page >= 0)
+                out.push({ kind: "page", page: page, text: qsTr("Go to page %1").arg(text.substring(1).trim()), detail: "" })
+        } else if (text.startsWith("/") && inReader) {
+            if (text.length > 1)
+                out.push({ kind: "find", words: text.substring(1).trim(), text: qsTr("Find “%1” in this paper").arg(text.substring(1).trim()), detail: "" })
+        } else {
+            const words = (text.startsWith(">") ? text.substring(1) : text).trim().toLowerCase().split(/\s+/).filter(word => word !== "")
+            if (!text.startsWith(">"))
+                for (const paper of backend.shelf.find(text, 12))
+                    out.push({ kind: "paper", path: paper.path, text: paper.title, detail: paper.author !== "" ? paper.author : backend.shortPath(paper.folder) })
+            for (const command of backend.commands.list) {
+                if (command.id === "palette" || command.scope === "reader" && !inReader || command.scope === "library" && inReader)
+                    continue
+                const about = (command.title + " " + command.aliases + " " + command.group).toLowerCase()
+                if (words.every(word => about.includes(word)))
+                    out.push({ kind: "command", id: command.id, text: command.title, detail: command.key })
+            }
+        }
+        rows = out
+        list.currentIndex = out.length > 0 ? 0 : -1
+    }
+    function choose(row) {
+        const entry = rows[row]
+        if (!entry)
+            return
+        close()
+        if (entry.kind === "paper")
+            backend.open(entry.path)
+        else if (entry.kind === "page")
+            win.reader.goToPage(entry.page, true)
+        else if (entry.kind === "find") {
+            win.reader.contentsRail.find()
+            backend.current.find(entry.words)
+        } else
+            Qt.callLater(() => win.run(entry.id))
+    }
+
+    x: Math.round((parent.width - width) / 2)
+    y: Math.round(parent.height * 0.12)
+    width: Math.min(620, parent.width - 40)
+    padding: 10
+
+    contentItem: ColumnLayout {
+        spacing: 8
+        LayoutMirroring.enabled: panel.rightToLeft
+        LayoutMirroring.childrenInherit: true
+
+        Field {
+            id: field
+            objectName: "paletteField"
+            Layout.fillWidth: true
+            implicitHeight: 40
+            font.pixelSize: 15
+            hint: backend.current !== null ? qsTr("Papers and commands.  : page   / find   > commands only") : qsTr("Papers and commands.  > commands only")
+            onTextEdited: panel.refresh()
+            Keys.onDownPressed: list.incrementCurrentIndex()
+            Keys.onUpPressed: list.decrementCurrentIndex()
+            onAccepted: panel.choose(list.currentIndex)
+        }
+        ListView {
+            id: list
+            objectName: "paletteList"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, panel.parent.height * 0.6)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            highlightMoveDuration: 0
+            model: panel.rows
+            ScrollBar.vertical: ScrollBar {}
+            delegate: AbstractButton {
+                id: row
+                required property int index
+                required property var modelData
+                width: ListView.view.width
+                height: 34
+                focusPolicy: Qt.NoFocus
+                onClicked: panel.choose(index)
+                background: Rectangle { radius: Math.min(4, theme.radius); color: row.ListView.isCurrentItem ? theme.accent : theme.foreground; opacity: row.ListView.isCurrentItem ? 0.18 : row.hovered ? 0.06 : 0 }
+                contentItem: RowLayout {
+                    spacing: 8
+                    Glyph { Layout.leftMargin: 6; Layout.preferredWidth: 15; Layout.preferredHeight: 15; opacity: 0.6; name: row.modelData.kind === "paper" ? "book" : row.modelData.kind === "command" ? "chevron" : "search" }
+                    Label { Layout.fillWidth: true; text: row.modelData.text; elide: Text.ElideRight; font.pixelSize: 13 }
+                    Label { Layout.rightMargin: 8; Layout.maximumWidth: row.width * 0.4; text: row.modelData.detail; elide: Text.ElideRight; font.pixelSize: 11; opacity: 0.55 }
+                }
+            }
+        }
+        Label { Layout.fillWidth: true; Layout.margins: 8; visible: panel.rows.length === 0; text: qsTr("Nothing matches"); opacity: 0.6; font.pixelSize: 13 }
+    }
+}

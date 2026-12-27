@@ -1,5 +1,7 @@
-// papershelf — one line on what it does.
+// papershelf: reads, marks and finds papers.
 
+#include <QCommandLineParser>
+#include <QCryptographicHash>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
@@ -11,13 +13,28 @@
 #include <QUrl>
 
 #include "backend.h"
+#include "images.h"
+#include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("papershelf");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(PAPERSHELF_VERSION);
+
+    QCommandLineParser options;
+    options.setApplicationDescription("Read, mark and find your papers.");
+    options.addHelpOption();
+    options.addVersionOption();
+    options.addPositionalArgument("files", "PDFs to open, or folders to add to the library.", "[files...]");
+    options.process(app);
+
+    const Places places = Places::standard();
+    const QString instance = "papershelf-" + QString::fromLatin1(QCryptographicHash::hash(places.data.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
+    const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
+    if (!looking && Backend::handOver(instance, options.positionalArguments()))
+        return 0;
 
     // Matches the window to papershelf.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
@@ -33,9 +50,12 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
-    Backend backend;
+    Backend backend(places, new PortalFilePicker);
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider("page", new PageImages(backend.settings()->value("renderThreads").toInt()));
+    engine.addImageProvider("cover", new CoverImages(places.cache + "/covers"));
+    QObject::connect(&translator, &Translator::changed, backend.commands(), &Commands::refresh);
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
@@ -43,6 +63,10 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    backend.start();
+    backend.openPaths(options.positionalArguments());
+    if (!looking)
+        backend.listen(instance);
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,
@@ -56,7 +80,7 @@ int main(int argc, char *argv[]) {
         for (int i = 0; i < keys.size(); ++i) {
             QTimer::singleShot(800 + i * 300, &app, [&engine, key = QKeySequence(keys[i])] {
                 for (QObject *shortcut : engine.rootObjects().constFirst()->findChildren<QObject *>()) {
-                    if (qstrcmp(shortcut->metaObject()->className(), "QQuickShortcut") == 0
+                    if (shortcut->inherits("QQuickShortcut")
                         && shortcut->property("enabled").toBool()
                         && QKeySequence(shortcut->property("sequence").toString()) == key) {
                         QMetaObject::invokeMethod(shortcut, "activated");

@@ -17,6 +17,9 @@ class Theme : public QObject {
     Q_PROPERTY(QColor accentForeground READ accentForeground NOTIFY changed)
     Q_PROPERTY(QColor background READ background NOTIFY changed)
     Q_PROPERTY(QColor foreground READ foreground NOTIFY changed)
+    Q_PROPERTY(QColor line READ line NOTIFY changed)
+    Q_PROPERTY(QColor sunken READ sunken NOTIFY changed)
+    Q_PROPERTY(QColor raised READ raised NOTIFY changed)
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
     Q_PROPERTY(bool light READ light NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
@@ -31,6 +34,9 @@ public:
     QColor accentForeground() const;
     QColor background() const { return color("background"); }
     QColor foreground() const { return color("foreground"); }
+    QColor line() const { return mixed(0.16); }
+    QColor sunken() const { return mixed(0.05); }
+    QColor raised() const { return mixed(0.09); }
     QVariantMap colors() const;
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
@@ -46,6 +52,7 @@ signals:
 
 private:
     QColor color(const QString &key) const;
+    QColor mixed(float foregroundShare) const;
     void reload();
     void refreshRounding();
 

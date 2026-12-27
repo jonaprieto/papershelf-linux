@@ -1,20 +1,202 @@
 #pragma once
 
+#include <QDBusConnection>
+#include <QLocalServer>
 #include <QObject>
+#include <QProcess>
+#include <QThread>
+#include <QTimer>
+#include <QVariantList>
+
+#include <memory>
+
+#include "agent.h"
+#include "commands.h"
+#include "document.h"
+#include "filepicker.h"
+#include "highlighters.h"
+#include "library.h"
+#include "scanner.h"
+#include "settings.h"
+#include "shelf.h"
+
+struct Places {
+    QString data;
+    QString config;
+    QString cache;
+    QString secretTool = "secret-tool";
+
+    static Places standard();
+};
+
+// Looks for words inside every paper, on its own thread and connection.
+class Searcher : public QObject {
+    Q_OBJECT
+
+public:
+    explicit Searcher(const QString &libraryPath) : m_path(libraryPath) {}
+    std::atomic<int> latest = 0;
+
+public slots:
+    void search(const QString &query, int serial);
+
+signals:
+    void found(const QString &query, const QList<TextHit> &hits);
+
+private:
+    QString m_path;
+    std::unique_ptr<Library> m_library;
+};
 
 class Backend : public QObject {
     Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(Shelf *shelf READ shelf CONSTANT)
+    Q_PROPERTY(Settings *settings READ settings CONSTANT)
+    Q_PROPERTY(Highlighters *highlighters READ highlighters CONSTANT)
+    Q_PROPERTY(Commands *commands READ commands CONSTANT)
+    Q_PROPERTY(Agent *agent READ agent CONSTANT)
+    Q_PROPERTY(Agent *identifier READ identifier CONSTANT)
+    Q_PROPERTY(QList<QObject *> tabs READ tabs NOTIFY tabsChanged)
+    Q_PROPERTY(int currentIndex READ currentIndex WRITE setCurrentIndex NOTIFY currentChanged)
+    Q_PROPERTY(Document *current READ current NOTIFY currentChanged)
+    Q_PROPERTY(bool loaded READ loaded NOTIFY loadedChanged)
+    Q_PROPERTY(QString stage READ stage NOTIFY progressChanged)
+    Q_PROPERTY(int stageDone READ stageDone NOTIFY progressChanged)
+    Q_PROPERTY(int stageTotal READ stageTotal NOTIFY progressChanged)
+    Q_PROPERTY(int textCount READ textCount NOTIFY progressChanged)
+    Q_PROPERTY(QStringList missingSources READ missingSources NOTIFY sourcesChanged)
+    Q_PROPERTY(QStringList passwords READ passwords NOTIFY passwordsChanged)
+    Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged)
+    Q_PROPERTY(QVariantMap question READ question NOTIFY questionChanged)
+    Q_PROPERTY(QString notesFile READ notesFile NOTIFY currentChanged)
 
 public:
-    explicit Backend(QObject *parent = nullptr) : QObject(parent) {}
+    explicit Backend(const Places &places, FilePicker *picker = nullptr, QObject *parent = nullptr);
+    ~Backend() override;
 
-    int count() const { return m_count; }
-    Q_INVOKABLE void primaryAction();
+    Shelf *shelf() { return &m_shelf; }
+    Settings *settings() { return &m_settings; }
+    Highlighters *highlighters() { return &m_highlighters; }
+    Commands *commands() { return &m_commands; }
+    Agent *agent() { return &m_agent; }
+    Agent *identifier() { return &m_identifier; }
+    QList<QObject *> tabs() const { return m_tabs; }
+    int currentIndex() const { return m_current; }
+    void setCurrentIndex(int index);
+    Document *current() const { return m_current >= 0 ? qobject_cast<Document *>(m_tabs[m_current]) : nullptr; }
+    bool loaded() const { return m_loaded; }
+    QString stage() const { return m_stage; }
+    int stageDone() const { return m_stageDone; }
+    int stageTotal() const { return m_stageTotal; }
+    int textCount() const { return m_textCount; }
+    QStringList missingSources() const { return m_missing; }
+    QStringList passwords() const { return m_passwords; }
+    QVariantList bookmarks() const { return m_bookmarks; }
+    QVariantMap question() const { return m_question; }
+    QString notesFile() const;
+
+    void start();
+    bool listen(const QString &name);
+    static bool handOver(const QString &name, const QStringList &paths);
+
+    Q_INVOKABLE void open(const QString &path, int page = -1);
+    Q_INVOKABLE void openPaths(const QStringList &paths);
+    Q_INVOKABLE void dropped(const QList<QUrl> &urls);
+    Q_INVOKABLE void closeTab(int index);
+    Q_INVOKABLE void closeAllTabs();
+    Q_INVOKABLE void moveTab(int from, int to);
+
+    Q_INVOKABLE void pickFile();
+    Q_INVOKABLE void pickFolder();
+    Q_INVOKABLE void addSources(const QStringList &paths);
+    Q_INVOKABLE void removeSource(const QString &path);
+    Q_INVOKABLE void rescan();
+    Q_INVOKABLE void clearCovers();
+
+    Q_INVOKABLE void addPassword(const QString &password, bool keep);
+    Q_INVOKABLE void removePassword(int index);
+
+    Q_INVOKABLE void toggleBookmark();
+    Q_INVOKABLE void renameBookmark(qint64 id, const QString &label);
+    Q_INVOKABLE void removeBookmark(qint64 id);
+    Q_INVOKABLE bool isBookmarked(int page) const;
+
+    Q_INVOKABLE void saveDetails(const QString &path, const QString &title, const QString &author, int year);
+    Q_INVOKABLE void identify(const QString &path);
+    Q_INVOKABLE void prepareQuestion(const QString &kind);
+    Q_INVOKABLE void keepAnswer();
+
+    Q_INVOKABLE void copy(const QString &text, const QString &what = {});
+    Q_INVOKABLE void copyNotes();
+    Q_INVOKABLE void exportNotes();
+    Q_INVOKABLE void openNotesFile();
+    Q_INVOKABLE void showInFiles(const QString &path);
+    Q_INVOKABLE void openLink(const QString &uri);
+    Q_INVOKABLE static QString shortPath(const QString &path);
+
+    static QVariantMap readIdentity(const QString &answer);
 
 signals:
-    void countChanged();
+    void tabsChanged();
+    void currentChanged();
+    void loadedChanged();
+    void progressChanged();
+    void sourcesChanged();
+    void passwordsChanged();
+    void bookmarksChanged();
+    void questionChanged();
+    void identified(const QString &path, const QVariantMap &found);
+    void message(const QString &text);
+    void raiseWanted();
 
 private:
-    int m_count = 0;
+    Document *makeDocument(const QString &path);
+    int startPage(const QString &path);
+    void savePage(Document *document);
+    void writeSidecar(Document *document);
+    void rememberTabs();
+    void sendSources();
+    void sharePasswords();
+    void keepPasswords();
+    void loadPasswords();
+    void readBookmarks();
+    void retire(Document *document);
+    void nameTabs();
+
+    Places m_places;
+    Settings m_settings;
+    Highlighters m_highlighters;
+    Commands m_commands;
+    Agent m_agent;
+    Agent m_identifier;
+    Shelf m_shelf;
+    Library m_library;
+    std::unique_ptr<FilePicker> m_picker;
+
+    QThread m_indexThread;
+    Indexer *m_indexer = nullptr;
+    QThread m_searchThread;
+    Searcher *m_searcher = nullptr;
+    QTimer m_searchDelay;
+    QString m_searchQuery;
+
+    QList<QObject *> m_tabs;
+    int m_current = -1;
+    bool m_loaded = false;
+    QString m_stage;
+    int m_stageDone = 0;
+    int m_stageTotal = 0;
+    int m_textCount = 0;
+    QStringList m_missing;
+    QStringList m_passwords;
+    QStringList m_kept;
+    QVariantList m_bookmarks;
+    QVariantMap m_question;
+    QString m_identifying;
+    QString m_exportText;
+    QHash<Document *, QTimer *> m_pageTimers;
+    QHash<Document *, QTimer *> m_noteTimers;
+    QProcess m_secretRead;
+    QProcess m_secretWrite;
+    QLocalServer m_server;
 };

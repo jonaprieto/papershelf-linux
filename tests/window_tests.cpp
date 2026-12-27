@@ -1,0 +1,415 @@
+#include <QtTest>
+
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+
+#include "backend.h"
+#include "images.h"
+#include "samples.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+
+void write(const QString &path, const QByteArray &contents) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(contents);
+}
+
+QQuickItem *item(QQuickItem *from, const QString &name) {
+    for (auto *child : from->childItems()) {
+        if (child->objectName() == name)
+            return child;
+        if (auto *found = item(child, name))
+            return found;
+    }
+    return nullptr;
+}
+
+struct App {
+    QTemporaryDir dir;
+    std::unique_ptr<Theme> theme;
+    std::unique_ptr<Translator> translator;
+    std::unique_ptr<Backend> backend;
+    std::unique_ptr<QQmlApplicationEngine> engine;
+    QQuickWindow *window = nullptr;
+    QStringList warnings;
+
+    QString shelf(const QString &name) const { return dir.filePath("shelf/" + name); }
+
+    void papers() const {
+        QDir().mkpath(shelf("logic"));
+        QStringList lines;
+        for (int i = 1; i <= 40; ++i)
+            lines.append(QStringLiteral("Line %1 of the proof about lattices").arg(i));
+        writeSample(shelf("logic/order.pdf"), {"Order Theory", "Ada Birkhoff", {lines, {"Second page speaks of filters"}, {"Third page"}, {"Fourth page"}}});
+        writeSample(shelf("sets.pdf"), {"Naive Sets", "Paul H", {{"Sets have elements"}, {"The zebra axiom"}}});
+        writeSample(shelf("types.pdf"), {"Type Systems", "Per M", {{"Types have terms"}}});
+    }
+
+    void start(const QByteArray &language = "en") {
+        write(dir.filePath("language"), language);
+        const Places places{dir.filePath("data"), dir.filePath("config"), dir.filePath("cache"), {}};
+        theme = std::make_unique<Theme>(dir.path(), nullptr, "false", dir.filePath("events"));
+        translator = std::make_unique<Translator>(dir.filePath("language"), ":/i18n");
+        QCoreApplication::installTranslator(translator.get());
+        backend = std::make_unique<Backend>(places);
+        engine = std::make_unique<QQmlApplicationEngine>();
+        QObject::connect(engine.get(), &QQmlEngine::warnings, [this](const QList<QQmlError> &found) {
+            for (const QQmlError &warning : found)
+                warnings.append(warning.toString());
+        });
+        engine->addImageProvider("page", new PageImages(2));
+        engine->addImageProvider("cover", new CoverImages(places.cache + "/covers"));
+        engine->rootContext()->setContextProperty("theme", theme.get());
+        engine->rootContext()->setContextProperty("translator", translator.get());
+        engine->rootContext()->setContextProperty("backend", backend.get());
+        engine->load(QUrl("qrc:/Main.qml"));
+        QVERIFY2(!engine->rootObjects().isEmpty(), qPrintable(warnings.join('\n')));
+        window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        backend->start();
+    }
+
+    ~App() {
+        engine.reset();
+        backend.reset();
+        if (translator)
+            QCoreApplication::removeTranslator(translator.get());
+    }
+
+    QQuickItem *at(const QString &name) const { return item(window->contentItem(), name); }
+    QObject *popup(const QString &name) const { return window->findChild<QObject *>(name); }
+    bool shown(const QString &name) const { return popup(name)->property("opened").toBool(); }
+    void press(int key, Qt::KeyboardModifiers modifiers = {}) const { QTest::keyClick(window, Qt::Key(key), modifiers); }
+    void press(char key) const { QTest::keyClick(window, key); }
+    void type(const QString &text) const {
+        for (const QChar c : text)
+            QTest::keyClick(window, c.toLatin1());
+    }
+    void click(const QString &name) const {
+        QPoint last(-1, -1);
+        int still = 0;
+        const bool settled = QTest::qWaitFor([&] {
+            QTest::qWait(25);
+            const auto *target = at(name);
+            const QPoint now = target && target->isVisible() ? target->mapToScene({target->width() / 2, target->height() / 2}).toPoint() : QPoint(-1, -1);
+            still = now == last && now != QPoint(-1, -1) ? still + 1 : 0;
+            last = now;
+            return still > 4;
+        });
+        QVERIFY2(settled, qPrintable(name));
+        QTest::mouseClick(window, Qt::LeftButton, {}, last);
+    }
+    bool open(const QString &name) const {
+        backend->open(shelf(name));
+        return QTest::qWaitFor([&] { return backend->current() && backend->current()->ready(); });
+    }
+    QPoint onPage(int page, QPointF at) const {
+        auto *flick = this->at("pages");
+        auto *pane = flick->parentItem();
+        while (pane && !pane->property("ratio").isValid())
+            pane = pane->parentItem();
+        const double ratio = pane->property("ratio").toDouble();
+        const double gap = pane->property("gap").toDouble();
+        auto *document = backend->current();
+        const double left = (flick->property("contentWidth").toDouble() - document->pageSize(page).width() * ratio) / 2;
+        const QPointF inside(left + at.x() * ratio - flick->property("contentX").toDouble(),
+                             document->pageTop(page, ratio, gap) + at.y() * ratio - flick->property("contentY").toDouble());
+        return flick->mapToScene(inside).toPoint();
+    }
+    bool drag(const QString &words, int page = 0) const {
+        PdfFile file;
+        file.open(backend->current()->path());
+        const PageText text = file.text(page);
+        const auto found = text.find(words);
+        if (found.isEmpty() || !QTest::qWaitFor([&] { return !backend->current()->textOf(page).isEmpty(); }))
+            return false;
+        const QRectF first = text.boxes[found[0].first];
+        const QRectF last = text.boxes[found[0].second];
+        const QPoint from = onPage(page, {first.left() + 0.5, first.center().y()});
+        const QPoint to = onPage(page, {last.right() - 0.5, last.center().y()});
+        QTest::mousePress(window, Qt::LeftButton, {}, from);
+        QTest::mouseMove(window, (from + to) / 2);
+        QTest::mouseMove(window, to);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, to);
+        return backend->current()->selectedText() == words;
+    }
+    QList<Mark> saved(const QString &name) const {
+        PdfFile file;
+        file.open(shelf(name));
+        return file.marks();
+    }
+};
+
+}
+
+class WindowTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() {
+        qputenv("LC_ALL", "C.UTF-8");
+        QQuickStyle::setStyle("Material");
+    }
+
+    void anEmptyLibrarySaysWhatToDo() {
+        App app;
+        app.start();
+        QTRY_VERIFY(app.at("empty")->isVisible());
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void theLibraryIsSearchedAndOpenedFromTheKeyboard() {
+        App app;
+        app.papers();
+        app.start();
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QVERIFY(!app.at("empty")->isVisible());
+        app.press(Qt::Key_2, Qt::ControlModifier);
+        QTRY_COMPARE(app.at("list")->property("count").toInt(), 3);
+        QTRY_COMPARE(app.backend->textCount(), 3);
+        app.press('/');
+        QTRY_VERIFY(app.at("search")->hasActiveFocus());
+        app.type("zebra");
+        QTRY_COMPARE(app.backend->shelf()->count(), 1);
+        app.press(Qt::Key_Return);
+        QTRY_VERIFY(app.backend->current() && app.backend->current()->ready());
+        QCOMPARE(app.backend->current()->path(), app.shelf("sets.pdf"));
+        QTRY_COMPARE(app.backend->current()->page(), 1);
+        app.press(Qt::Key_Escape);
+        QTRY_COMPARE(app.backend->currentIndex(), -1);
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void aDraggedPassageIsMarkedNotedAndUndone() {
+        App app;
+        app.papers();
+        app.start();
+        QVERIFY(app.open("logic/order.pdf"));
+        QVERIFY(app.drag("proof about"));
+        QTRY_VERIFY(app.at("markBar")->isVisible());
+        app.press('2');
+        QTRY_COMPARE(app.saved("logic/order.pdf").size(), 1);
+        QTRY_COMPARE(app.backend->current()->marks().size(), 1);
+        QCOMPARE(app.saved("logic/order.pdf")[0].colour.name().toUpper(), app.backend->current()->styles()[1].toMap()["colour"].value<QColor>().name().toUpper());
+
+        app.press('n');
+        QTRY_VERIFY(app.at("noteBox") && app.at("noteBox")->hasActiveFocus());
+        app.type("Why 3 here?");
+        QCOMPARE(app.backend->current()->marks().size(), 1);
+        app.press(Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(app.saved("logic/order.pdf")[0].note, "Why 3 here?");
+        QTRY_VERIFY(!app.at("noteBox"));
+
+        app.press('4');
+        QTRY_COMPARE(app.saved("logic/order.pdf")[0].colour.name().toUpper(), app.backend->current()->styles()[3].toMap()["colour"].value<QColor>().name().toUpper());
+        QTRY_VERIFY(!app.backend->current()->saving());
+        app.press(Qt::Key_Z, Qt::ControlModifier);
+        app.press(Qt::Key_Z, Qt::ControlModifier);
+        app.press(Qt::Key_Z, Qt::ControlModifier);
+        QTRY_COMPARE(app.saved("logic/order.pdf").size(), 0);
+        app.press(Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(app.saved("logic/order.pdf").size(), 1);
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void aNoteIsWrittenStraightFromASelection() {
+        App app;
+        app.papers();
+        app.start();
+        QVERIFY(app.open("sets.pdf"));
+        QVERIFY(app.drag("have elements"));
+        app.press('n');
+        QTRY_VERIFY(app.at("noteBox") && app.at("noteBox")->hasActiveFocus());
+        app.type("Extension");
+        app.press(Qt::Key_Escape);
+        QTRY_COMPARE(app.saved("sets.pdf").value(0).note, "Extension");
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void theArmedHighlighterMarksEverySelection() {
+        App app;
+        app.papers();
+        app.start();
+        QVERIFY(app.open("sets.pdf"));
+        app.press('h');
+        app.drag("Sets");
+        QTRY_COMPARE(app.saved("sets.pdf").size(), 1);
+        app.press(Qt::Key_Escape);
+        app.press(Qt::Key_Escape);
+        QVERIFY(app.backend->current());
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void coloursAndMeaningsAreEditedInTheWindow() {
+        App app;
+        app.papers();
+        app.start();
+        QVERIFY(app.open("sets.pdf"));
+        app.press(Qt::Key_Comma, Qt::ControlModifier);
+        QTRY_VERIFY(app.shown("settings"));
+        app.click("pane-highlighters");
+        QTRY_VERIFY(app.at("styleMeaning0") && app.at("styleMeaning0")->isVisible());
+        app.click("styleMeaning0");
+        app.press(Qt::Key_A, Qt::ControlModifier);
+        app.type("Key claim");
+        app.press(Qt::Key_Return);
+        QTRY_COMPARE(app.backend->current()->styles()[0].toMap()["meaning"].toString(), "Key claim");
+        app.click("addStyle");
+        QTRY_COMPARE(app.backend->highlighters()->styles().size(), 6);
+        app.press(Qt::Key_Escape);
+        QTRY_VERIFY(!app.popup("settings")->property("visible").toBool());
+
+        QMetaObject::invokeMethod(app.window, "run", Q_ARG(QVariant, "meanings"));
+        QTRY_VERIFY(app.shown("meanings"));
+        auto *field = app.popup("meanings")->property("contentItem").value<QQuickItem *>();
+        auto *meaning = item(field, "styleMeaning0");
+        QVERIFY(meaning);
+        QCOMPARE(meaning->property("text").toString(), "Key claim");
+        QTest::mouseClick(app.window, Qt::LeftButton, {}, meaning->mapToScene({20, 10}).toPoint());
+        app.press(Qt::Key_A, Qt::ControlModifier);
+        app.type("Axiom");
+        app.press(Qt::Key_Return);
+        QTRY_COMPARE(app.backend->current()->styles()[0].toMap()["meaning"].toString(), "Axiom");
+        QCOMPARE(app.backend->highlighters()->styles()[0].toMap()["meaning"].toString(), "Key claim");
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void everyPanelOpensAndCloses() {
+        App app;
+        app.papers();
+        app.start();
+        QVERIFY(app.open("logic/order.pdf"));
+        const QList<QPair<QString, QString>> panels{{"palette", "palette"}, {"shortcuts", "help"}, {"openSettings", "settings"}, {"editDetails", "details"}, {"askPaper", "ask"}, {"meanings", "meanings"}};
+        for (const auto &[command, name] : panels) {
+            QMetaObject::invokeMethod(app.window, "run", Q_ARG(QVariant, command));
+            QTRY_VERIFY2(app.shown(name), qPrintable(name));
+            if (name == "settings") {
+                for (const QString pane : {"reading", "library", "highlighters", "notes", "ai", "passwords", "keyboard"}) {
+                    app.click("pane-" + pane);
+                    QCOMPARE(app.popup(name)->property("pane").toString(), pane);
+                    QTest::qWait(30);
+                }
+            }
+            app.press(Qt::Key_Escape);
+            QTRY_VERIFY2(!app.popup(name)->property("visible").toBool(), qPrintable(name));
+            QVERIFY(app.backend->current());
+        }
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void aKeyIsRecordedAndTakenFromAnother() {
+        App app;
+        app.start();
+        QMetaObject::invokeMethod(app.window, "openSettings", Q_ARG(QVariant, "keyboard"));
+        QTRY_VERIFY(app.at("key-showLibrary"));
+        app.click("key-showLibrary");
+        app.press(Qt::Key_J, Qt::ControlModifier | Qt::AltModifier);
+        QTRY_COMPARE(app.backend->commands()->keysOf("showLibrary"), "Ctrl+Alt+J");
+        app.click("key-showLibrary");
+        app.press(Qt::Key_K, Qt::ControlModifier);
+        QTest::qWait(50);
+        QCOMPARE(app.backend->commands()->keysOf("showLibrary"), "Ctrl+Alt+J");
+        QVERIFY(!app.shown("palette"));
+        app.press(Qt::Key_Escape);
+        QTest::qWait(50);
+        QVERIFY(app.shown("settings"));
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void pagesFindZoomAndTabsKeepTheirPlace() {
+        App app;
+        app.papers();
+        app.start();
+        QVERIFY(app.open("logic/order.pdf"));
+        auto *document = app.backend->current();
+        app.press(Qt::Key_End);
+        QTRY_COMPARE(document->page(), 3);
+        app.press(Qt::Key_Home);
+        QTRY_COMPARE(document->page(), 0);
+        app.press(Qt::Key_F, Qt::ControlModifier);
+        QTRY_VERIFY(app.at("findField")->hasActiveFocus());
+        app.type("filters");
+        QTRY_COMPARE(document->hits().size(), 1);
+        QTRY_COMPARE(document->page(), 1);
+        app.press(Qt::Key_Escape);
+        QVERIFY(app.at("pages")->hasActiveFocus());
+        QVERIFY(app.backend->current());
+
+        for (int i = 0; i < 4; ++i)
+            app.press(Qt::Key_Plus, Qt::ControlModifier);
+        QTest::qWait(150);
+        QCOMPARE(document->page(), 1);
+        const double y = app.at("pages")->property("contentY").toDouble();
+        QVERIFY(app.open("types.pdf"));
+        QTRY_VERIFY(app.at("pages")->property("contentY").toDouble() < y);
+        app.press(Qt::Key_Tab, Qt::ControlModifier);
+        QTRY_COMPARE(app.backend->current(), document);
+        QTRY_COMPARE(app.at("pages")->property("contentY").toDouble(), y);
+
+        app.press(Qt::Key_D, Qt::ControlModifier);
+        QTRY_COMPARE(app.backend->bookmarks().size(), 1);
+        QMetaObject::invokeMethod(app.window, "run", Q_ARG(QVariant, "presentation"));
+        QTRY_VERIFY(app.window->property("presenting").toBool());
+        QTRY_COMPARE(document->page(), 1);
+        app.press(Qt::Key_Right);
+        QCOMPARE(document->page(), 2);
+        app.press(Qt::Key_Escape);
+        QTRY_VERIFY(!app.window->property("presenting").toBool());
+        QTRY_COMPARE(document->page(), 2);
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void anAnswerIsKeptAsAReply() {
+        App app;
+        app.papers();
+        write(app.dir.filePath("bin/omarchy"), "#!/bin/bash\n[ \"$1\" = default ] && echo claude || echo '[]'\n");
+        write(app.dir.filePath("bin/omarchy-agent-account-exec"),
+              "#!/bin/bash\ncat > \"$(dirname \"$0\")/asked\"\necho '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"It lists elements.\"}'\n");
+        write(app.dir.filePath("bin/claude"), "#!/bin/bash\n");
+        for (const QString name : {"omarchy", "omarchy-agent-account-exec", "claude"})
+            QFile::setPermissions(app.dir.filePath("bin/" + name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", app.dir.filePath("bin").toUtf8() + ":" + path);
+        const auto restore = qScopeGuard([&] { qputenv("PATH", path); });
+        app.start();
+        QVERIFY(app.open("sets.pdf"));
+        QVERIFY(app.drag("have elements"));
+        app.press('1');
+        QTRY_COMPARE(app.backend->current()->marks().size(), 1);
+        QTRY_VERIFY(!app.backend->current()->selectedMark().isEmpty());
+        app.press('a');
+        QTRY_VERIFY(app.shown("ask"));
+        QTRY_COMPARE(app.backend->agent()->name(), "Claude");
+        QTest::qWait(200);
+        QVERIFY(!QFile::exists(app.dir.filePath("bin/asked")));
+        app.press(Qt::Key_Return);
+        QTRY_COMPARE(app.backend->agent()->answer(), "It lists elements.");
+        QTRY_VERIFY(!app.backend->agent()->running());
+        app.backend->keepAnswer();
+        QTRY_VERIFY(app.saved("sets.pdf")[0].note.contains("It lists elements."));
+        QTRY_COMPARE(app.backend->current()->marks()[0].toMap()["replies"].toList().size(), 1);
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void theWindowSpeaksSpanish() {
+        App app;
+        app.papers();
+        app.start("es");
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.at("tally")->property("text").toString(), "3 artículos");
+        QCOMPARE(app.warnings, QStringList());
+    }
+};
+
+QTEST_MAIN(WindowTests)
+#include "window_tests.moc"
