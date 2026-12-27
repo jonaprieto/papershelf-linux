@@ -1,5 +1,6 @@
 #include "backend.h"
 
+#include <QCryptographicHash>
 #include <QClipboard>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -34,6 +35,10 @@ QString canonical(const QString &path) {
 Places Places::standard() {
     auto at = [](QStandardPaths::StandardLocation where) { return QStandardPaths::writableLocation(where) + "/papershelf"; };
     return {at(QStandardPaths::GenericDataLocation), at(QStandardPaths::GenericConfigLocation), at(QStandardPaths::GenericCacheLocation)};
+}
+
+QString Places::instance() const {
+    return "papershelf-" + QString::fromLatin1(QCryptographicHash::hash(data.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
 }
 
 void Searcher::search(const QString &query, int serial) {
@@ -239,6 +244,11 @@ bool Backend::listen(const QString &name) {
             connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
             connect(socket, &QLocalSocket::disconnected, this, [this, socket] {
                 const QJsonObject request = QJsonDocument::fromJson(socket->readAll()).object();
+                if (request["refresh"].toBool()) {
+                    m_highlighters.reload();
+                    readBookmarks();
+                    return;
+                }
                 QStringList paths;
                 for (const QJsonValue &path : request["paths"].toArray())
                     paths.append(path.toString());
@@ -256,15 +266,18 @@ bool Backend::listen(const QString &name) {
 }
 
 bool Backend::handOver(const QString &name, const QStringList &paths) {
+    QStringList whole;
+    for (const QString &path : paths)
+        whole.append(QFileInfo(path).absoluteFilePath());
+    return tell(name, {{"paths", QJsonArray::fromStringList(whole)}, {"token", qEnvironmentVariable("XDG_ACTIVATION_TOKEN")}});
+}
+
+bool Backend::tell(const QString &name, const QJsonObject &message) {
     QLocalSocket socket;
     socket.connectToServer(name);
     if (!socket.waitForConnected(300))
         return false;
-    QStringList whole;
-    for (const QString &path : paths)
-        whole.append(QFileInfo(path).absoluteFilePath());
-    socket.write(QJsonDocument(QJsonObject{{"paths", QJsonArray::fromStringList(whole)},
-                                           {"token", qEnvironmentVariable("XDG_ACTIVATION_TOKEN")}}).toJson(QJsonDocument::Compact));
+    socket.write(QJsonDocument(message).toJson(QJsonDocument::Compact));
     socket.flush();
     socket.disconnectFromServer();
     return socket.state() == QLocalSocket::UnconnectedState || socket.waitForDisconnected(1000);
@@ -481,6 +494,13 @@ void Backend::removeSource(const QString &path) {
     if (m_shelf.folder() == path || m_shelf.folder().startsWith(path + '/'))
         m_shelf.clear();
     m_settings.set("sources", sources);
+}
+
+QString Backend::connectCommand(const QString &agent) {
+    QString program = QCoreApplication::applicationFilePath();
+    if (program.contains(' '))
+        program = '"' + program + '"';
+    return QStringLiteral("%1 papershelf -- %2 mcp").arg(agent == "claude" ? "claude mcp add --scope user" : "codex mcp add", program);
 }
 
 QString Backend::whyUnreadable(const QString &path) {

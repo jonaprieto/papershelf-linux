@@ -144,3 +144,31 @@ QList<QPair<int, int>> PageText::find(const QString &needle) const {
         found.append({origin[at], origin[at + wanted.size() - 1]});
     return found;
 }
+
+QList<QPair<int, int>> PageText::locate(const QString &passage) const {
+    const auto plain = [](const QString &from, QList<int> *origin) {
+        QString out;
+        for (int i = 0; i < from.size(); ++i) {
+            QString piece = QString(from[i]).normalized(QString::NormalizationForm_KC).toCaseFolded();
+            if (from[i] == QChar(0x2018) || from[i] == QChar(0x2019))
+                piece = "'";
+            else if (from[i] == QChar(0x201C) || from[i] == QChar(0x201D))
+                piece = "\"";
+            for (const QChar c : std::as_const(piece)) {
+                if (c.isSpace() || isHyphen(c))
+                    continue;
+                out.append(c);
+                if (origin)
+                    origin->append(i);
+            }
+        }
+        return out;
+    };
+    QList<int> origin;
+    const QString page = plain(text, &origin);
+    const QString wanted = plain(passage, nullptr);
+    QList<QPair<int, int>> found;
+    for (qsizetype at = wanted.isEmpty() ? -1 : page.indexOf(wanted); at >= 0; at = page.indexOf(wanted, at + wanted.size()))
+        found.append({origin[at], origin[at + wanted.size() - 1]});
+    return found;
+}

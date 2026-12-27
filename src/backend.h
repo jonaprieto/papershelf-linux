@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QDBusConnection>
 #include <QLocalServer>
 #include <QObject>
@@ -27,6 +28,7 @@ struct Places {
     QString secretTool = "secret-tool";
 
     static Places standard();
+    QString instance() const;
 };
 
 // Looks for words inside every paper, on its own thread and connection.
@@ -103,6 +105,7 @@ public:
     void start();
     bool listen(const QString &name);
     static bool handOver(const QString &name, const QStringList &paths);
+    static bool tell(const QString &name, const QJsonObject &message);
 
     Q_INVOKABLE void open(const QString &path, int page = -1, const QString &words = {});
     Q_INVOKABLE void openPaths(const QStringList &paths);
@@ -131,6 +134,7 @@ public:
     Q_INVOKABLE void prepareQuestion(const QString &kind);
     Q_INVOKABLE void keepAnswer();
 
+    Q_INVOKABLE static QString connectCommand(const QString &agent);
     Q_INVOKABLE static QString whyUnreadable(const QString &path);
     Q_INVOKABLE void copy(const QString &text, const QString &what = {});
     Q_INVOKABLE void copyNotes();

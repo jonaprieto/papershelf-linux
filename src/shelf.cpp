@@ -177,7 +177,7 @@ QVariantMap Shelf::counts() const {
     return {{"all", total()}, {"reading", reading}, {"recent", recent}, {"problems", problems}};
 }
 
-QString Shelf::haystack(const Paper &paper) const {
+QString Shelf::haystack(const Paper &paper) {
     return folded(paper.shownTitle() + '\n' + paper.author + '\n' + paper.path.mid(paper.root.lastIndexOf('/') + 1) + '\n'
                   + (paper.year ? QString::number(paper.year) : QString()));
 }

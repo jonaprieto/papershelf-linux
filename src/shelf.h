@@ -40,6 +40,7 @@ public:
     enum Role { Path = Qt::UserRole + 1, Title, Author, Year, Pages, Size, Folder, FileName, Modified, Page, Opened, Locked, Unreadable, Stamp, Snippet, HitPage, HitWords };
 
     explicit Shelf(QObject *parent = nullptr);
+    static QString haystack(const Paper &paper);
 
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -87,7 +88,6 @@ signals:
 
 private:
     QVariant value(const Paper &paper, int role) const;
-    QString haystack(const Paper &paper) const;
     void changed();
     void sort();
     void filter();

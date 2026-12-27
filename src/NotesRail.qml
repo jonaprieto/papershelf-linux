@@ -315,7 +315,7 @@ Rectangle {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Label { Layout.fillWidth: true; text: (reply.modelData.author || qsTr("Reply")) + "  " + reply.modelData.when; font.pixelSize: 10; opacity: 0.5; elide: Text.ElideRight }
-                                IconBtn { glyph: "close"; size: 10; implicitWidth: 20; implicitHeight: 20; visible: card.current && rail.doc.canMark; tip: qsTr("Delete this reply"); onClicked: rail.doc.removeReply(card.modelData.id, reply.index) }
+                                IconBtn { glyph: "close"; size: 10; implicitWidth: 20; implicitHeight: 20; visible: card.current && rail.ready && rail.doc.canMark; tip: qsTr("Delete this reply"); onClicked: rail.doc.removeReply(card.modelData.id, reply.index) }
                             }
                             Label { Layout.fillWidth: true; text: reply.modelData.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; font.pixelSize: 12 }
                         }
@@ -357,7 +357,7 @@ Rectangle {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        visible: card.current && !card.editingHere && rail.doc.canMark
+                        visible: card.current && !card.editingHere && rail.ready && rail.doc.canMark
                         spacing: 0
                         Repeater {
                             model: rail.ready && card.current ? rail.doc.styles : []

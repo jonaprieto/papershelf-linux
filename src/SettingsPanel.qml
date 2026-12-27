@@ -193,6 +193,12 @@ Panel {
                     }
                     Line { text: qsTr("Model"); detail: qsTr("Empty uses the agent's own choice."); Field { width: 220; hint: qsTr("Model name"); text: panel.settings.aiModel; onEditingFinished: panel.settings.aiModel = text.trim() } }
                     Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65; text: qsTr("PaperShelf uses the sign-in Omarchy already has and keeps no keys. The agent gets no tools, so a paper can't make it touch your files.") }
+                    Heading { text: qsTr("Agents that use the library") }
+                    Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.pixelSize: 12; opacity: 0.65; text: qsTr("An agent connected here can search and read your papers, and add, change and remove highlights, notes and bookmarks. Its marks carry its name. Run the command once in a terminal.") }
+                    Repeater {
+                        model: [{ name: "Codex", command: backend.connectCommand("codex") }, { name: "Claude", command: backend.connectCommand("claude") }]
+                        delegate: Line { required property var modelData; text: modelData.name; detail: modelData.command; Btn { objectName: "connect" + modelData.name; text: qsTr("Copy"); onClicked: backend.copy(modelData.command) } }
+                    }
                     Heading { text: qsTr("Questions") }
                     Line { text: qsTr("First question offered"); Field { width: 280; hint: qsTr("Depends on what you ask about"); text: panel.settings.aiQuestion; onEditingFinished: panel.settings.aiQuestion = text.trim() } }
                     Label { Layout.fillWidth: true; Layout.topMargin: 6; text: qsTr("Instructions for the agent"); font.pixelSize: 13 }

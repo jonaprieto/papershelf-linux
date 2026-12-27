@@ -59,16 +59,26 @@ QStringList Highlighters::scopesFor(const QString &path, const QString &document
     return scopes;
 }
 
-Highlighters::Highlighters(const QString &file, QObject *parent) : QObject(parent), m_file(file), m_styles(defaults()) {
-    QFile saved(file);
+Highlighters::Highlighters(const QString &file, QObject *parent) : QObject(parent), m_file(file) { read(); }
+
+void Highlighters::reload() {
+    read();
+    emit changed();
+}
+
+void Highlighters::read() {
+    m_error.clear();
+    m_styles = defaults();
+    m_overrides = {};
+    QFile saved(m_file);
     if (!saved.exists())
         return;
     QJsonParseError problem{};
     const QJsonDocument document = saved.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(saved.readAll(), &problem) : QJsonDocument();
     if (!document.isObject()) {
-        const QString kept = file + ".broken";
+        const QString kept = m_file + ".broken";
         QFile::remove(kept);
-        QFile::copy(file, kept);
+        QFile::copy(m_file, kept);
         m_error = tr("The highlighters file could not be read. A copy is in %1.").arg(kept);
         return;
     }

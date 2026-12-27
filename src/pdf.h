@@ -27,6 +27,9 @@ struct PageText {
     QString passage(int from, int to) const;
     QString textUnder(const QList<QRectF> &rects) const;
     QList<QPair<int, int>> find(const QString &needle) const;
+    // The same, for a passage quoted from memory or by a program: spaces,
+    // hyphens, ligatures and the shape of quotation marks don't count.
+    QList<QPair<int, int>> locate(const QString &passage) const;
 };
 
 struct OutlineEntry {

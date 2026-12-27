@@ -35,6 +35,7 @@ public:
     Q_INVOKABLE bool overridden(const QString &id, const QString &scope) const;
     Q_INVOKABLE void clearOverride(const QString &id, const QString &scope);
     Q_INVOKABLE void reset();
+    void reload();
 
     QList<HighlightStyle> resolved(const QStringList &scopes) const;
     HighlightStyle styleOf(const QColor &colour, const QStringList &scopes, bool generous) const;
@@ -46,6 +47,7 @@ signals:
     void changed();
 
 private:
+    void read();
     void save();
     void setOverride(const QString &id, const QString &scope, const QJsonObject &values);
 

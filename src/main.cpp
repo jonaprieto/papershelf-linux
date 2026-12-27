@@ -1,7 +1,6 @@
 // papershelf: reads, marks and finds papers.
 
 #include <QCommandLineParser>
-#include <QCryptographicHash>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
@@ -14,24 +13,35 @@
 
 #include "backend.h"
 #include "images.h"
+#include "mcp.h"
 #include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+    const QByteArray first = argc > 1 ? argv[1] : "";
+    const bool forAgents = first == "mcp";
+    if (forAgents || first == "--help" || first == "--version")
+        qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
     app.setApplicationName("papershelf");
     app.setApplicationVersion(PAPERSHELF_VERSION);
 
+    if (forAgents) {
+        Translator translator;
+        app.installTranslator(&translator);
+        return McpServer(Places::standard()).serve();
+    }
+
     QCommandLineParser options;
-    options.setApplicationDescription("Read, mark and find your papers.");
+    options.setApplicationDescription("Read, mark and find your papers. `papershelf mcp` lets AI agents use the library.");
     options.addHelpOption();
     options.addVersionOption();
     options.addPositionalArgument("files", "PDFs to open, or folders to add to the library.", "[files...]");
     options.process(app);
 
     const Places places = Places::standard();
-    const QString instance = "papershelf-" + QString::fromLatin1(QCryptographicHash::hash(places.data.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
+    const QString instance = places.instance();
     const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
     if (!looking && Backend::handOver(instance, options.positionalArguments()))
         return 0;

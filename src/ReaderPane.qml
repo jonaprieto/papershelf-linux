@@ -377,9 +377,9 @@ Item {
                             width: Math.round(points.width * pane.ratio)
                             height: Math.round(points.height * pane.ratio)
                             color: win.pageColour
-                            onPageChanged: if (real) pane.doc.wantPage(page)
-                            onRealChanged: if (real) pane.doc.wantPage(page)
-                            Component.onCompleted: if (real) pane.doc.wantPage(page)
+                            onPageChanged: if (real && pane.doc) pane.doc.wantPage(page)
+                            onRealChanged: if (real && pane.doc) pane.doc.wantPage(page)
+                            Component.onCompleted: if (real && pane.doc) pane.doc.wantPage(page)
                             Connections { target: pane.doc; function onLoaded() { if (sheet.real) pane.doc.wantPage(sheet.page) } }
 
                             Image {
