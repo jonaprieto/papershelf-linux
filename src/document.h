@@ -251,6 +251,7 @@ private:
     QList<QList<MarkEdit>> m_undo;
     QList<QList<MarkEdit>> m_redo;
     int m_saving = 0;
+    int m_steps = 0;
     QString m_selectAfterSave;
 
     Place m_anchor;

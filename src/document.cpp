@@ -189,11 +189,19 @@ Document::Document(const QString &path, const QString &documentId, Settings &set
         setSelectedMark(findMark(select) ? select : QString());
         emit loaded();
         emit marksWritten();
+        if (m_saving == 0 && m_steps < 0) {
+            ++m_steps;
+            undo();
+        } else if (m_saving == 0 && m_steps > 0) {
+            --m_steps;
+            redo();
+        }
         if (m_saving == 0)
             emit idle();
     });
     connect(m_worker, &DocumentWorker::editFailed, this, [this](const QString &error) {
         m_pendingEdits.clear();
+        m_steps = 0;
         --m_saving;
         emit marksChanged();
         emit failed(tr("The mark was not saved: %1.").arg(error));
@@ -666,12 +674,16 @@ void Document::deleteAllMarks() {
 }
 
 void Document::undo() {
-    if (!m_undo.isEmpty() && !m_saving)
+    if (m_saving)
+        --m_steps;
+    else if (!m_undo.isEmpty())
         perform(m_undo.takeLast(), Undo);
 }
 
 void Document::redo() {
-    if (!m_redo.isEmpty() && !m_saving)
+    if (m_saving)
+        ++m_steps;
+    else if (!m_redo.isEmpty())
         perform(m_redo.takeLast(), Redo);
 }
 
