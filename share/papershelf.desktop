@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PaperShelf
+Comment=Read, mark and find your papers
+Comment[es]=Lee, marca y encuentra tus artículos
+Exec=papershelf %F
+Icon=papershelf
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+StartupWMClass=papershelf
