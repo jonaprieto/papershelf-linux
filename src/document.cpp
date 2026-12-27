@@ -211,18 +211,18 @@ Document::Document(const QString &path, const QString &documentId, Settings &set
     connect(m_worker, &DocumentWorker::found, this, [this](int serial, const QList<FindHit> &hits, bool done) {
         if (serial != m_worker->findSerial)
             return;
-        const bool first = m_hits.isEmpty() && !hits.isEmpty();
         for (const FindHit &hit : hits)
             m_hitMaps.append(QVariantMap{{"page", hit.page}, {"label", pageLabel(hit.page)}, {"snippet", hit.snippet}});
         m_hits.append(hits);
         m_finding = !done;
         emit hitsChanged();
-        if (first) {
-            int start = 0;
-            while (start + 1 < m_hits.size() && m_hits[start].page < m_page)
-                ++start;
-            goToHit(start);
-        }
+        if (m_hit >= 0)
+            return;
+        const auto ahead = std::find_if(m_hits.cbegin(), m_hits.cend(), [this](const FindHit &hit) { return hit.page >= m_page; });
+        if (ahead != m_hits.cend())
+            goToHit(int(ahead - m_hits.cbegin()));
+        else if (done)
+            goToHit(0);
     });
     connect(&m_highlighters, &Highlighters::changed, this, [this] {
         describeMarks();

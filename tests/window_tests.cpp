@@ -241,7 +241,7 @@ private slots:
         app.papers();
         app.start();
         QVERIFY(app.open("sets.pdf"));
-        app.press('h');
+        app.press('m');
         app.drag("Sets");
         QTRY_COMPARE(app.saved("sets.pdf").size(), 1);
         app.press(Qt::Key_Escape);
@@ -366,6 +366,177 @@ private slots:
         app.press(Qt::Key_Escape);
         QTRY_VERIFY(!app.window->property("presenting").toBool());
         QTRY_COMPARE(document->page(), 2);
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void hjklMoveThePageAndThePapers() {
+        App app;
+        app.papers();
+        app.start();
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        app.press(Qt::Key_2, Qt::ControlModifier);
+        QTRY_COMPARE(app.at("list")->property("count").toInt(), 3);
+        app.at("list")->forceActiveFocus();
+        app.press('j');
+        QTRY_COMPARE(app.at("list")->property("currentIndex").toInt(), 1);
+        app.press('k');
+        QTRY_COMPARE(app.at("list")->property("currentIndex").toInt(), 0);
+
+        QVERIFY(app.open("logic/order.pdf"));
+        auto *pages = app.at("pages");
+        const double top = pages->property("contentY").toDouble();
+        app.press('j');
+        app.press('j');
+        QVERIFY(pages->property("contentY").toDouble() > top + 60);
+        app.press('k');
+        app.press('k');
+        QCOMPARE(pages->property("contentY").toDouble(), top);
+        for (int i = 0; i < 12; ++i)
+            app.press(Qt::Key_Plus, Qt::ControlModifier);
+        QTRY_VERIFY(pages->property("contentWidth").toDouble() > pages->width() + 100);
+        const double left = pages->property("contentX").toDouble();
+        app.press('l');
+        QVERIFY(pages->property("contentX").toDouble() > left);
+        app.press('h');
+        QCOMPARE(pages->property("contentX").toDouble(), left);
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void theBarNamesTheColourUnderThePointer() {
+        App app;
+        app.papers();
+        app.start();
+        QVERIFY(app.open("logic/order.pdf"));
+        QVERIFY(app.drag("proof about"));
+        QTRY_VERIFY(app.at("markBar")->isVisible());
+        auto *swatch = app.at("swatch2");
+        QTest::mouseMove(app.window, swatch->mapToScene({15, 16}).toPoint());
+        QTRY_VERIFY_WITH_TIMEOUT(app.at("markHint")->isVisible(), 200);
+        QVERIFY(app.at("markHint")->property("text").toString().contains(app.backend->current()->styles()[2].toMap()["meaning"].toString()));
+        QVERIFY(app.at("markHint")->mapToScene({}).y() > app.at("markBar")->mapToScene({}).y() + app.at("markBar")->height());
+        QTest::mouseMove(app.window, {5, 300});
+        QTRY_VERIFY(!app.at("markHint")->isVisible());
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void theNotesFollowThePageAndTakeItThere() {
+        App app;
+        QList<QStringList> pages;
+        for (int page = 1; page <= 24; ++page)
+            pages.append({QStringLiteral("Claim %1 holds").arg(page)});
+        QDir().mkpath(app.shelf(""));
+        writeSample(app.shelf("long.pdf"), {"Long", "Ann", pages});
+        app.start();
+        app.backend->settings()->set("notesShown", true);
+        QVERIFY(app.open("long.pdf"));
+        auto *document = app.backend->current();
+        QList<MarkEdit> edits;
+        {
+            PdfFile file;
+            QVERIFY(file.open(app.shelf("long.pdf")));
+            for (int page = 0; page < 24; ++page) {
+                MarkEdit edit;
+                edit.kind = MarkEdit::Add;
+                edit.mark.page = page;
+                edit.mark.colour = document->styles()[0].toMap()["colour"].value<QColor>();
+                edit.mark.type = "Highlight";
+                const PageText text = file.text(page);
+                edit.mark.rects = {text.boxes.first().united(text.boxes[4])};
+                edits.append(edit);
+            }
+        }
+        QString error;
+        QVERIFY2(PdfFile::edit(app.shelf("long.pdf"), edits, &error), qPrintable(error));
+        QTRY_COMPARE_WITH_TIMEOUT(document->marks().size(), 24, 8000);
+        auto *notes = app.at("notes");
+        QTRY_COMPARE(notes->property("count").toInt(), 24);
+        const double start = notes->property("contentY").toDouble();
+        app.press(Qt::Key_End);
+        QTRY_VERIFY(notes->property("contentY").toDouble() > start + 400);
+        QTRY_VERIFY(app.at("card23"));
+        app.press(Qt::Key_Home);
+        QTRY_VERIFY(app.at("card3") && app.at("card3")->isVisible());
+        QTest::qWait(500);
+        app.click("card3");
+        QTRY_COMPARE(document->page(), 3);
+        QCOMPARE(document->selectedMark(), document->marks()[3].toMap()["id"].toString());
+        QVERIFY(notes->hasActiveFocus());
+        app.press('j');
+        QTRY_COMPARE(document->page(), 4);
+        app.press('k');
+        QTRY_COMPARE(document->page(), 3);
+        app.press('r');
+        QTRY_COMPARE(document->marks()[3].toMap()["styleId"].toString(), document->styles()[1].toMap()["id"].toString());
+        QTRY_VERIFY(!document->saving());
+        app.press('e');
+        QTRY_VERIFY(app.at("noteBox") && app.at("noteBox")->hasActiveFocus());
+        app.type("djk");
+        app.press(Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(document->marks()[3].toMap()["note"].toString(), "djk");
+        QTRY_VERIFY(!document->saving());
+        QTRY_VERIFY(notes->hasActiveFocus());
+        app.press('d');
+        QTRY_COMPARE(document->marks().size(), 23);
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void theNotesFileSaysWhetherItIsInStep() {
+        App app;
+        app.papers();
+        app.start();
+        app.backend->settings()->set("notesShown", true);
+        QVERIFY(app.open("logic/order.pdf"));
+        QVERIFY(app.drag("proof about"));
+        app.press('1');
+        const QString notes = app.shelf("logic/order-notes.md");
+        QTRY_VERIFY(QFile::exists(notes));
+        QTRY_COMPARE(app.backend->notesState(), "synced");
+        QVERIFY(QFile::remove(notes));
+        app.backend->checkNotes();
+        QCOMPARE(app.backend->notesState(), "stale");
+        app.click("syncNotes");
+        QTRY_VERIFY(QFile::exists(notes));
+        QCOMPARE(app.backend->notesState(), "synced");
+        app.backend->settings()->set("syncNotesSidecar", false);
+        QCOMPARE(app.backend->notesState(), "off");
+        app.click("syncNotes");
+        QTRY_COMPARE(app.backend->notesState(), "synced");
+        QVERIFY(QFile::remove(notes));
+        write(notes, "My own words\n");
+        app.backend->checkNotes();
+        QCOMPARE(app.backend->notesState(), "foreign");
+        app.click("exportNotes");
+        QTRY_VERIFY(app.popup("exportMenu")->property("opened").toBool());
+        QCOMPARE(app.warnings, QStringList());
+    }
+
+    void aPassageFoundInTheLibraryIsShownOnItsPage() {
+        App app;
+        app.papers();
+        app.start();
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->textCount(), 3);
+        app.press('/');
+        app.type("speaks of");
+        QTRY_COMPARE(app.backend->shelf()->count(), 1);
+        QTRY_VERIFY(app.at("passage0") && app.at("passage0")->isVisible());
+        QVERIFY(app.at("passage0")->property("text").toString().contains("speaks"));
+        app.press(Qt::Key_Return);
+        QTRY_VERIFY(app.backend->current() && app.backend->current()->ready());
+        QTRY_COMPARE(app.backend->current()->page(), 1);
+        QTRY_COMPARE(app.backend->current()->findText(), "speaks of");
+        QTRY_COMPARE(app.backend->current()->hits().size(), 1);
+        app.press(Qt::Key_Escape);
+        QTRY_COMPARE(app.backend->currentIndex(), -1);
+
+        app.press(Qt::Key_K, Qt::ControlModifier);
+        QTRY_VERIFY(app.shown("palette"));
+        app.type("zebra");
+        QTRY_VERIFY(app.at("paletteList")->property("count").toInt() > 0);
+        app.press(Qt::Key_Return);
+        QTRY_VERIFY(app.backend->current() && app.backend->current()->path() == app.shelf("sets.pdf"));
+        QTRY_COMPARE(app.backend->current()->page(), 1);
         QCOMPARE(app.warnings, QStringList());
     }
 

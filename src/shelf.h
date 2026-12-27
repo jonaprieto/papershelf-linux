@@ -34,9 +34,10 @@ class Shelf : public QAbstractListModel {
     Q_PROPERTY(QVariantMap counts READ counts NOTIFY papersChanged)
     Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
     Q_PROPERTY(bool searching READ searching NOTIFY filtered)
+    Q_PROPERTY(bool inText READ inText NOTIFY filterChanged)
 
 public:
-    enum Role { Path = Qt::UserRole + 1, Title, Author, Year, Pages, Size, Folder, FileName, Modified, Page, Opened, Locked, Unreadable, Stamp, Snippet, HitPage };
+    enum Role { Path = Qt::UserRole + 1, Title, Author, Year, Pages, Size, Folder, FileName, Modified, Page, Opened, Locked, Unreadable, Stamp, Snippet, HitPage, HitWords };
 
     explicit Shelf(QObject *parent = nullptr);
 
@@ -52,6 +53,7 @@ public:
     QVariantMap counts() const;
     QVariantList folders() const { return m_folders; }
     bool searching() const { return m_searching; }
+    bool inText() const { return m_textQuery.size() > 1; }
 
     void setView(const QString &view);
     void setFolder(const QString &folder);

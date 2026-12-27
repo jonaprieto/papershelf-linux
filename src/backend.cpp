@@ -41,7 +41,25 @@ void Searcher::search(const QString &query, int serial) {
         return;
     if (!m_library)
         m_library = std::make_unique<Library>(m_path);
-    emit found(query, m_library->isOpen() ? m_library->searchText(query, 200) : QList<TextHit>());
+    QList<TextHit> hits;
+    if (m_library->isOpen()) {
+        hits = m_library->searchText(query, 200);
+        QSet<QString> shown;
+        for (const TextHit &hit : std::as_const(hits))
+            shown.insert(hit.path);
+        for (const QString &path : m_library->pathsMatchingText(query))
+            if (!shown.contains(path))
+                hits.append(TextHit{path, {}, 0, {}});
+    }
+    emit found(query, hits);
+}
+
+void Searcher::look(const QString &query, int serial) {
+    if (serial != latestLook)
+        return;
+    if (!m_library)
+        m_library = std::make_unique<Library>(m_path);
+    emit seen(query, m_library->isOpen() ? m_library->searchText(query, 8) : QList<TextHit>());
 }
 
 Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
@@ -59,10 +77,12 @@ Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
             m_shelf.setRecentDays(m_settings.value("recentDays").toInt());
         else if (key == "sources" || key == "watchSources" || key == "followIgnore" || key == "indexText")
             sendSources();
-        else if (key.startsWith("notesShow") || key == "markAuthor" || key == "syncNotesSidecar")
+        else if (key.startsWith("notesShow") || key == "markAuthor" || key == "syncNotesSidecar") {
             for (QObject *tab : std::as_const(m_tabs))
                 if (auto *document = qobject_cast<Document *>(tab); !document->marks().isEmpty() && QFileInfo::exists(Notes::sidecarPath(document->path())))
                     m_noteTimers[document]->start();
+            checkNotes();
+        }
     });
     connect(&m_highlighters, &Highlighters::changed, this, [this] {
         for (QObject *tab : std::as_const(m_tabs))
@@ -87,6 +107,14 @@ Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
     m_searcher->moveToThread(&m_searchThread);
     connect(&m_searchThread, &QThread::finished, m_searcher, &QObject::deleteLater);
     connect(m_searcher, &Searcher::found, &m_shelf, &Shelf::setTextHits);
+    connect(m_searcher, &Searcher::seen, this, [this](const QString &query, const QList<TextHit> &hits) {
+        QVariantList out;
+        for (const TextHit &hit : hits)
+            out.append(QVariantMap{{"path", hit.path}, {"title", hit.title.isEmpty() ? QFileInfo(hit.path).completeBaseName() : hit.title},
+                                   {"page", hit.page}, {"snippet", hit.snippet}, {"words", hit.words()}});
+        emit passagesFound(query, out);
+    });
+    connect(this, &Backend::currentChanged, this, &Backend::checkNotes);
     m_searchDelay.setSingleShot(true);
     m_searchDelay.setInterval(120);
     connect(&m_searchDelay, &QTimer::timeout, this, [this] {
@@ -271,6 +299,16 @@ Document *Backend::makeDocument(const QString &path) {
     noteTimer->setInterval(500);
     connect(noteTimer, &QTimer::timeout, this, [this, document] { writeSidecar(document); });
     connect(document, &Document::marksWritten, noteTimer, qOverload<>(&QTimer::start));
+    connect(document, &Document::loaded, this, [this, document, noteTimer] {
+        if (m_settings.value("syncNotesSidecar").toBool() && document->ready() && !document->busy() && QFileInfo::exists(Notes::sidecarPath(document->path()))
+            && Notes::sidecarState(document->path(), document->notesMarkdown(), true) == "stale")
+            noteTimer->start();
+    });
+    for (auto change : {&Document::loaded, &Document::marksChanged, &Document::marksWritten})
+        connect(document, change, this, [this, document] {
+            if (document == current())
+                checkNotes();
+        });
     connect(document, &Document::failed, this, &Backend::message);
     connect(document, &Document::changedOnDisk, this, [this, document] {
         if (document == current())
@@ -298,10 +336,10 @@ void Backend::writeSidecar(Document *document) {
     QString error;
     if (!Notes::writeSidecar(document->path(), document->notesMarkdown(), !document->marks().isEmpty(), &error))
         emit message(tr("The notes file was not written: %1").arg(error));
-    emit currentChanged();
+    checkNotes();
 }
 
-void Backend::open(const QString &path, int page) {
+void Backend::open(const QString &path, int page, const QString &words) {
     const QString real = canonical(path);
     if (!QFileInfo(real).isFile()) {
         emit message(tr("%1 is no longer there.").arg(QFileInfo(path).fileName()));
@@ -314,6 +352,8 @@ void Backend::open(const QString &path, int page) {
         setCurrentIndex(i);
         if (page >= 0)
             emit document->goTo(page, 0);
+        if (!words.isEmpty())
+            document->find(words);
         return;
     }
     Document *document = makeDocument(real);
@@ -321,6 +361,8 @@ void Backend::open(const QString &path, int page) {
     m_tabs.append(document);
     emit tabsChanged();
     setCurrentIndex(int(m_tabs.size()) - 1);
+    if (!words.isEmpty())
+        document->find(words);
 }
 
 void Backend::openPaths(const QStringList &paths) {
@@ -683,6 +725,37 @@ void Backend::copy(const QString &text, const QString &what) {
 QString Backend::notesFile() const {
     const QString path = current() ? Notes::sidecarPath(current()->path()) : QString();
     return QFileInfo::exists(path) ? path : QString();
+}
+
+void Backend::checkNotes() {
+    Document *document = current();
+    QString state;
+    if (document && document->ready()) {
+        if (!m_settings.value("syncNotesSidecar").toBool())
+            state = "off";
+        else if (document->busy() || m_noteTimers.value(document)->isActive())
+            state = "saving";
+        else
+            state = Notes::sidecarState(document->path(), document->notesMarkdown(), !document->marks().isEmpty());
+    }
+    const QString file = notesFile();
+    if (state == m_notesState && file == m_notesFile)
+        return;
+    m_notesState = state;
+    m_notesFile = file;
+    emit notesChanged();
+}
+
+void Backend::syncNotes() {
+    if (!current())
+        return;
+    m_settings.set("syncNotesSidecar", true);
+    m_noteTimers[current()]->stop();
+    writeSidecar(current());
+}
+
+void Backend::findPassages(const QString &query) {
+    QMetaObject::invokeMethod(m_searcher, &Searcher::look, query, ++m_searcher->latestLook);
 }
 
 void Backend::copyNotes() {

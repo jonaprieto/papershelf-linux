@@ -115,6 +115,18 @@ QString Notes::sidecarPath(const QString &pdf) {
     return info.absolutePath() + '/' + info.completeBaseName() + "-notes.md";
 }
 
+QString Notes::sidecarState(const QString &pdf, const QString &markdown, bool anyMarks) {
+    QFile file(sidecarPath(pdf));
+    if (!file.exists())
+        return anyMarks ? "stale" : "none";
+    if (!file.open(QIODevice::ReadOnly))
+        return "stale";
+    const QString written = QString::fromUtf8(file.readAll());
+    if (!written.startsWith(generated))
+        return "foreign";
+    return written.section("\n# ", 1) == markdown.section("\n# ", 1) ? "synced" : "stale";
+}
+
 bool Notes::writeSidecar(const QString &pdf, const QString &markdown, bool anyMarks, QString *error) {
     const QString path = sidecarPath(pdf);
     QFile existing(path);

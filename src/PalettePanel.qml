@@ -5,15 +5,30 @@ import QtQuick.Layouts
 Panel {
     id: panel
     property var rows: []
+    property var passages: []
+    property string asked: ""
 
     function show(text) {
         open()
         field.text = text
+        list.currentIndex = 0
+        asked = ""
         refresh()
         field.forceActiveFocus()
         field.cursorPosition = text.length
     }
+    function look() {
+        const text = field.text.trim()
+        const plain = text.length > 1 && !/^[:\/>]/.test(text)
+        if (asked === text)
+            return
+        asked = plain ? text : ""
+        passages = []
+        if (plain)
+            backend.findPassages(text)
+    }
     function refresh() {
+        look()
         const text = field.text.trim()
         const inReader = backend.current !== null
         const out = []
@@ -29,6 +44,8 @@ Panel {
             if (!text.startsWith(">"))
                 for (const paper of backend.shelf.find(text, 12))
                     out.push({ kind: "paper", path: paper.path, text: paper.title, detail: paper.author !== "" ? paper.author : backend.shortPath(paper.folder) })
+            for (const hit of passages)
+                out.push({ kind: "passage", path: hit.path, page: hit.page - 1, words: hit.words, text: win.markedSnippet(hit.snippet), detail: (hit.page > 0 ? qsTr("p. %1").arg(hit.page) + " · " : "") + hit.title })
             for (const command of backend.commands.list) {
                 if (command.id === "palette" || command.scope === "reader" && !inReader || command.scope === "library" && inReader)
                     continue
@@ -37,8 +54,9 @@ Panel {
                     out.push({ kind: "command", id: command.id, text: command.title, detail: command.key })
             }
         }
+        const kept = Math.max(0, list.currentIndex)
         rows = out
-        list.currentIndex = out.length > 0 ? 0 : -1
+        list.currentIndex = Math.min(kept, out.length - 1)
     }
     function choose(row) {
         const entry = rows[row]
@@ -47,6 +65,8 @@ Panel {
         close()
         if (entry.kind === "paper")
             backend.open(entry.path)
+        else if (entry.kind === "passage")
+            backend.open(entry.path, entry.page, entry.words)
         else if (entry.kind === "page")
             win.reader.goToPage(entry.page, true)
         else if (entry.kind === "find") {
@@ -54,6 +74,17 @@ Panel {
             backend.current.find(entry.words)
         } else
             Qt.callLater(() => win.run(entry.id))
+    }
+
+    Connections {
+        target: backend
+        enabled: panel.visible
+        function onPassagesFound(query, found) {
+            if (query !== panel.asked)
+                return
+            panel.passages = found
+            panel.refresh()
+        }
     }
 
     x: Math.round((parent.width - width) / 2)
@@ -73,7 +104,7 @@ Panel {
             implicitHeight: 40
             font.pixelSize: 15
             hint: backend.current !== null ? qsTr("Papers and commands.  : page   / find   > commands only") : qsTr("Papers and commands.  > commands only")
-            onTextEdited: panel.refresh()
+            onTextEdited: { list.currentIndex = 0; panel.refresh() }
             Keys.onDownPressed: list.incrementCurrentIndex()
             Keys.onUpPressed: list.decrementCurrentIndex()
             onAccepted: panel.choose(list.currentIndex)
@@ -100,7 +131,7 @@ Panel {
                 contentItem: RowLayout {
                     spacing: 8
                     Glyph { Layout.leftMargin: 6; Layout.preferredWidth: 15; Layout.preferredHeight: 15; opacity: 0.6; name: row.modelData.kind === "paper" ? "book" : row.modelData.kind === "command" ? "chevron" : "search" }
-                    Label { Layout.fillWidth: true; text: row.modelData.text; elide: Text.ElideRight; font.pixelSize: 13 }
+                    Label { Layout.fillWidth: true; text: row.modelData.text; textFormat: row.modelData.kind === "passage" ? Text.StyledText : Text.PlainText; elide: Text.ElideRight; font.pixelSize: 13 }
                     Label { Layout.rightMargin: 8; Layout.maximumWidth: row.width * 0.4; text: row.modelData.detail; elide: Text.ElideRight; font.pixelSize: 11; opacity: 0.55 }
                 }
             }

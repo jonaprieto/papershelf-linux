@@ -111,7 +111,7 @@ int Shelf::rowCount(const QModelIndex &parent) const { return parent.isValid() ?
 QHash<int, QByteArray> Shelf::roleNames() const {
     return {{Path, "path"}, {Title, "title"}, {Author, "author"}, {Year, "year"}, {Pages, "pages"}, {Size, "size"}, {Folder, "folder"},
             {FileName, "fileName"}, {Modified, "modified"}, {Page, "page"}, {Opened, "opened"}, {Locked, "locked"},
-            {Unreadable, "unreadable"}, {Stamp, "stamp"}, {Snippet, "snippet"}, {HitPage, "hitPage"}};
+            {Unreadable, "unreadable"}, {Stamp, "stamp"}, {Snippet, "snippet"}, {HitPage, "hitPage"}, {HitWords, "hitWords"}};
 }
 
 QVariant Shelf::value(const Paper &paper, int role) const {
@@ -132,6 +132,7 @@ QVariant Shelf::value(const Paper &paper, int role) const {
     case Stamp: return QString::number(paper.modified, 36);
     case Snippet: return m_hits.value(paper.path).snippet;
     case HitPage: return m_hits.value(paper.path).page;
+    case HitWords: return m_hits.contains(paper.path) ? m_hits.value(paper.path).words() : QString();
     default: return {};
     }
 }

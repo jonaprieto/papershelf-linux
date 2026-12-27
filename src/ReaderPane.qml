@@ -85,6 +85,15 @@ Item {
     function turn(pages) { goToPage(doc.page + pages, false) }
     function scrollBy(amount) { flick.contentY = Math.max(0, Math.min(flick.contentY + amount, Math.max(0, flick.contentHeight - flick.height))) }
 
+    function nudge(across, down) {
+        if (presenting)
+            turn(across + down)
+        else if (down !== 0)
+            scrollBy(down * 64)
+        else
+            flick.contentX = Math.max(0, Math.min(flick.contentX + across * 64, flick.contentWidth - flick.width))
+    }
+
     function mark(index) {
         const style = ready ? doc.styles[index] : undefined
         if (!style)
@@ -154,7 +163,7 @@ Item {
 
     Connections {
         target: pane.doc
-        function onLoaded() { if (pane.placed !== pane.doc) pane.restore() }
+        function onLoaded() { if (pane.placed !== pane.doc) pane.restore(); flow.restart() }
         function onGoTo(page, y) { pane.show(page, y) }
         function onSelectedMarkChanged() { bar.settle() }
         function onSelectionChanged() { if (!pane.doc.hasSelection) bar.settle() }
@@ -292,10 +301,16 @@ Item {
                         if (pane.doc === pane.shown)
                             pane.keptY = contentY
                         track.start()
+                        flow.restart()
                     }
                     onWidthChanged: pane.placed !== pane.doc ? pane.restore() : pane.refit()
                     onHeightChanged: if (pane.placed !== pane.doc) pane.restore(); else if (pane.mode === "page") pane.refit()
 
+                    Timer {
+                        id: flow
+                        interval: 180
+                        onTriggered: if (pane.ready && !pane.presenting) notesPane.flow(pane.place(flick.contentY), pane.place(flick.contentY + flick.height))
+                    }
                     Timer {
                         id: track
                         interval: 60
@@ -318,9 +333,9 @@ Item {
                         else if (pane.presenting && [Qt.Key_Left, Qt.Key_Up, Qt.Key_PageUp, Qt.Key_Space, Qt.Key_Backspace].includes(event.key))
                             pane.turn(-1)
                         else if (event.key === Qt.Key_Down)
-                            pane.scrollBy(64)
+                            pane.nudge(0, 1)
                         else if (event.key === Qt.Key_Up)
-                            pane.scrollBy(-64)
+                            pane.nudge(0, -1)
                         else if (event.key === Qt.Key_PageDown || (event.key === Qt.Key_Space && !(event.modifiers & Qt.ShiftModifier)))
                             pane.scrollBy(page)
                         else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_Space)
@@ -330,7 +345,7 @@ Item {
                             if (backend.settings.leftRightTurnsPages && flick.contentWidth <= flick.width + 1)
                                 pane.turn(way)
                             else
-                                flick.contentX = Math.max(0, Math.min(flick.contentX + way * 64, flick.contentWidth - flick.width))
+                                pane.nudge(way, 0)
                         } else
                             event.accepted = false
                     }
@@ -571,7 +586,8 @@ Item {
                             const right = (flick.contentWidth - wide) / 2 + end.x * pane.ratio
                             const top = pane.doc.pageTop(page, pane.ratio, pane.gap) + end.y * pane.ratio + 8
                             x = Math.max(flick.contentX + 8, Math.min(right - width / 2, flick.contentX + flick.width - width - 16))
-                            y = top + height > flick.contentY + flick.height && top - height - 40 > flick.contentY ? top - height - 40 : top
+                            above = top + height + 34 > flick.contentY + flick.height && top - height - 74 > flick.contentY
+                            y = above ? top - height - 40 : top
                             visible = true
                         }
                     }

@@ -343,6 +343,19 @@ QString Library::matchQuery(const QString &query) {
     return pieces.join(' ');
 }
 
+QString TextHit::words() const {
+    QString best;
+    static const QRegularExpression run("\\x02([^\\x03]*)\\x03");
+    const QString joined = QString(snippet).replace(QStringLiteral("\x03 \x02"), " ");
+    auto found = run.globalMatch(joined);
+    while (found.hasNext()) {
+        const QString words = found.next().captured(1);
+        if (words.size() > best.size())
+            best = words;
+    }
+    return best;
+}
+
 QList<TextHit> Library::searchText(const QString &query, int limit) {
     QList<TextHit> out;
     const QString match = matchQuery(query);

@@ -46,6 +46,8 @@ struct TextHit {
     QString title;
     int page = 0;
     QString snippet;
+
+    QString words() const;
 };
 
 // One connection to the library. Each thread opens its own; SQLite's

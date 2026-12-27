@@ -19,6 +19,8 @@ Rectangle {
         Qt.callLater(() => { findField.forceActiveFocus(); findField.selectAll() })
     }
 
+    function endFind() { doc.find(""); backend.settings.contentsShown = false; leave() }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.rightMargin: 1
@@ -162,8 +164,18 @@ Rectangle {
                 text: rail.doc ? rail.doc.findText : ""
                 onTextEdited: typing.restart()
                 Timer { id: typing; interval: 120; onTriggered: if (rail.ready) rail.doc.find(findField.text) }
-                Keys.onReturnPressed: event => { if (rail.ready && !typing.running) rail.doc.stepHit(event.modifiers & Qt.ShiftModifier ? -1 : 1) }
-                Keys.onEscapePressed: { rail.doc.find(""); backend.settings.contentsShown = false; rail.leave() }
+                Keys.onReturnPressed: event => {
+                    if (rail.ready && typing.running) {
+                        typing.stop()
+                        rail.doc.find(text)
+                    } else if (rail.ready && event.modifiers & Qt.ShiftModifier) {
+                        rail.doc.stepHit(-1)
+                    }
+                    hits.forceActiveFocus()
+                }
+                Keys.onDownPressed: rail.doc.stepHit(1)
+                Keys.onUpPressed: rail.doc.stepHit(-1)
+                Keys.onEscapePressed: rail.endFind()
             }
             RowLayout {
                 Layout.leftMargin: 10
@@ -180,6 +192,18 @@ Rectangle {
             }
             ListView {
                 id: hits
+                objectName: "hits"
+                readonly property var ways: ({ [Qt.Key_J]: 1, [Qt.Key_Down]: 1, [Qt.Key_Return]: 1, [Qt.Key_K]: -1, [Qt.Key_Up]: -1 })
+                Keys.onShortcutOverride: event => event.accepted = event.modifiers === Qt.NoModifier && ways[event.key] !== undefined || event.key === Qt.Key_Escape
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Escape)
+                        rail.endFind()
+                    else if (ways[event.key] !== undefined)
+                        rail.doc.stepHit(event.modifiers & Qt.ShiftModifier ? -1 : ways[event.key])
+                    else
+                        return
+                    event.accepted = true
+                }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true

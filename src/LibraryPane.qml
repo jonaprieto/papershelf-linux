@@ -6,7 +6,8 @@ import QtQuick.Layouts
 Item {
     id: pane
     readonly property var shelf: backend.shelf
-    readonly property bool covers: backend.settings.viewMode === "covers"
+    property bool coversAnyway: false
+    readonly property bool covers: backend.settings.viewMode === "covers" && (!shelf.inText || coversAnyway)
     readonly property var view: covers ? grid : list
     readonly property string selectedPath: view.currentIndex >= 0 && view.currentIndex < shelf.count ? pathAt(view.currentIndex) : ""
     property string keptPath: ""
@@ -17,13 +18,28 @@ Item {
         "size": qsTr("Size"), "pages": qsTr("Pages"), "modified": qsTr("Modified"), "added": qsTr("Added"), "opened": qsTr("Opened")
     })
 
+    onViewChanged: if (!search.activeFocus && !win.reading) Qt.callLater(focusList)
+    Component.onCompleted: focusList()
+
     function pathAt(row) { return tick >= 0 ? (shelf.at(row).path || "") : "" }
     function focusSearch() { search.forceActiveFocus(); search.selectAll() }
     function focusList() { view.forceActiveFocus() }
     function openSelected() { if (selectedPath !== "") openRow(view.currentIndex) }
     function openRow(row) {
         const paper = shelf.at(row)
-        backend.open(paper.path, paper.hitPage > 0 ? paper.hitPage - 1 : -1)
+        backend.open(paper.path, paper.hitPage > 0 ? paper.hitPage - 1 : -1, paper.hitWords)
+    }
+    function show(mode) {
+        coversAnyway = mode === "covers"
+        backend.settings.viewMode = mode
+    }
+    function nudge(across, down) {
+        if (!covers)
+            down > 0 ? list.incrementCurrentIndex() : down < 0 ? list.decrementCurrentIndex() : undefined
+        else if (down !== 0)
+            down > 0 ? grid.moveCurrentIndexDown() : grid.moveCurrentIndexUp()
+        else
+            (across > 0) !== win.rightToLeft ? grid.moveCurrentIndexRight() : grid.moveCurrentIndexLeft()
     }
     function size(bytes) { return bytes >= 1e6 ? qsTr("%1 MB").arg((bytes / 1e6).toLocaleString(Qt.locale(), 'f', 1)) : qsTr("%1 kB").arg(Math.max(1, Math.round(bytes / 1e3)).toLocaleString(Qt.locale(), 'f', 0)) }
 
@@ -39,7 +55,7 @@ Item {
             grid.contentY = Math.max(0, Math.min(gridY, grid.contentHeight - grid.height))
             list.contentY = Math.max(0, Math.min(listY, list.contentHeight - list.height))
         }
-        function onFilterChanged() { grid.contentY = 0; list.contentY = 0 }
+        function onFilterChanged() { grid.contentY = 0; list.contentY = 0; if (!pane.shelf.inText) pane.coversAnyway = false }
     }
 
     component Cover: Item {
@@ -146,8 +162,8 @@ Item {
                 tip: backend.settings.sortDescending ? qsTr("Descending") : qsTr("Ascending")
                 onClicked: backend.settings.sortDescending = !backend.settings.sortDescending
             }
-            IconBtn { glyph: "grid"; chosen: pane.covers; tip: qsTr("Covers"); onClicked: backend.settings.viewMode = "covers" }
-            IconBtn { glyph: "list"; chosen: !pane.covers; tip: qsTr("List"); onClicked: backend.settings.viewMode = "list" }
+            IconBtn { glyph: "grid"; chosen: pane.covers; tip: qsTr("Covers"); onClicked: pane.show("covers") }
+            IconBtn { glyph: "list"; chosen: !pane.covers; tip: qsTr("List"); onClicked: pane.show("list") }
         }
 
         Item {
@@ -162,7 +178,6 @@ Item {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 visible: pane.covers
-                focus: visible
                 clip: true
                 reuseItems: true
                 keyNavigationEnabled: true
@@ -251,7 +266,6 @@ Item {
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
                 visible: !pane.covers
-                focus: visible
                 clip: true
                 reuseItems: true
                 keyNavigationEnabled: true
@@ -328,6 +342,7 @@ Item {
                             }
                             Label {
                                 Layout.fillWidth: true
+                                objectName: "passage" + row.index
                                 visible: row.snippet !== ""
                                 textFormat: Text.StyledText
                                 text: qsTr("p. %1").arg(row.hitPage) + "  " + win.markedSnippet(row.snippet)

@@ -83,10 +83,14 @@ ApplicationWindow {
         case "back": if (ready) reader.step(-1); break
         case "forward": if (ready) reader.step(1); break
         case "shortcuts": shortcuts.open(); break
+        case "moveDown": (doc ? reader : library).nudge(0, 1); break
+        case "moveUp": (doc ? reader : library).nudge(0, -1); break
+        case "moveLeft": (doc ? reader : library).nudge(-1, 0); break
+        case "moveRight": (doc ? reader : library).nudge(1, 0); break
         case "openSettings": openSettings(""); break
         case "quit": win.close(); break
-        case "viewCovers": settings.viewMode = "covers"; break
-        case "viewList": settings.viewMode = "list"; break
+        case "viewCovers": library.show("covers"); break
+        case "viewList": library.show("list"); break
         case "toggleSidebar": settings.sidebarShown = !settings.sidebarShown; break
         case "toggleContents": settings.contentsShown = !settings.contentsShown; break
         case "toggleNotes": settings.notesShown = !settings.notesShown; break
@@ -122,6 +126,9 @@ ApplicationWindow {
         case "askNotes": askPanel.ask("notes"); break
         case "askPaper": askPanel.ask("paper"); break
         case "meanings": if (doc) meanings.open(); break
+        case "focusNotes": settings.notesShown = true; Qt.callLater(reader.notesRail.focusList); break
+        case "focusPages": reader.focusPages(); break
+        case "syncNotes": backend.syncNotes(); break
         case "nextMark": if (ready) doc.stepMark(1, reader.notesRail.onlyStyle); break
         case "previousMark": if (ready) doc.stepMark(-1, reader.notesRail.onlyStyle); break
         case "deleteMark": if (ready && doc.selectedMark !== "") doc.deleteMark(doc.selectedMark); break

@@ -6,6 +6,7 @@ AbstractButton {
     property string glyph: ""
     property string tip: ""
     property bool chosen: false
+    property bool tipShown: true
     property color tint: chosen ? theme.accent : theme.foreground
     property real size: 18
 
@@ -30,7 +31,7 @@ AbstractButton {
         }
     }
 
-    ToolTip.visible: tip !== "" && hovered
+    ToolTip.visible: tipShown && tip !== "" && hovered
     ToolTip.delay: 500
     ToolTip.text: tip
 }

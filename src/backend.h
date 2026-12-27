@@ -36,12 +36,15 @@ class Searcher : public QObject {
 public:
     explicit Searcher(const QString &libraryPath) : m_path(libraryPath) {}
     std::atomic<int> latest = 0;
+    std::atomic<int> latestLook = 0;
 
 public slots:
     void search(const QString &query, int serial);
+    void look(const QString &query, int serial);
 
 signals:
     void found(const QString &query, const QList<TextHit> &hits);
+    void seen(const QString &query, const QList<TextHit> &hits);
 
 private:
     QString m_path;
@@ -68,7 +71,8 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList passwords READ passwords NOTIFY passwordsChanged)
     Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged)
     Q_PROPERTY(QVariantMap question READ question NOTIFY questionChanged)
-    Q_PROPERTY(QString notesFile READ notesFile NOTIFY currentChanged)
+    Q_PROPERTY(QString notesFile READ notesFile NOTIFY notesChanged)
+    Q_PROPERTY(QString notesState READ notesState NOTIFY notesChanged)
 
 public:
     explicit Backend(const Places &places, FilePicker *picker = nullptr, QObject *parent = nullptr);
@@ -94,12 +98,13 @@ public:
     QVariantList bookmarks() const { return m_bookmarks; }
     QVariantMap question() const { return m_question; }
     QString notesFile() const;
+    QString notesState() const { return m_notesState; }
 
     void start();
     bool listen(const QString &name);
     static bool handOver(const QString &name, const QStringList &paths);
 
-    Q_INVOKABLE void open(const QString &path, int page = -1);
+    Q_INVOKABLE void open(const QString &path, int page = -1, const QString &words = {});
     Q_INVOKABLE void openPaths(const QStringList &paths);
     Q_INVOKABLE void dropped(const QList<QUrl> &urls);
     Q_INVOKABLE void closeTab(int index);
@@ -130,6 +135,9 @@ public:
     Q_INVOKABLE void copyNotes();
     Q_INVOKABLE void exportNotes();
     Q_INVOKABLE void openNotesFile();
+    Q_INVOKABLE void syncNotes();
+    Q_INVOKABLE void checkNotes();
+    Q_INVOKABLE void findPassages(const QString &query);
     Q_INVOKABLE void showInFiles(const QString &path);
     Q_INVOKABLE void openLink(const QString &uri);
     Q_INVOKABLE static QString shortPath(const QString &path);
@@ -139,6 +147,8 @@ public:
 signals:
     void tabsChanged();
     void currentChanged();
+    void notesChanged();
+    void passagesFound(const QString &query, const QVariantList &hits);
     void loadedChanged();
     void progressChanged();
     void sourcesChanged();
@@ -185,6 +195,8 @@ private:
     bool m_loaded = false;
     QString m_stage;
     int m_stageDone = 0;
+    QString m_notesState;
+    QString m_notesFile;
     int m_stageTotal = 0;
     int m_textCount = 0;
     QStringList m_missing;
