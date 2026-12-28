@@ -25,7 +25,8 @@ const QHash<QString, QStringList> choices{
 const QHash<QString, QPair<double, double>> ranges{
     {"coverWidth", {110, 320}},   {"sidebarWidth", {160, 480}}, {"notesWidth", {240, 640}}, {"contentsWidth", {160, 480}},
     {"pageGap", {0, 48}},         {"recentDays", {1, 365}},     {"aiTimeout", {15, 900}},   {"aiTextLimit", {2000, 400000}},
-    {"renderThreads", {1, 8}},    {"bibLineWidth", {0, 200}}, {"bibIndent", {0, 8}},
+    {"renderThreads", {1, 8}},    {"bibLineWidth", {0, 200}},  {"bibIndent", {0, 8}},
+    {"splitShare", {20, 80}},
 };
 
 }
@@ -48,6 +49,9 @@ const QVariantMap &Settings::defaults() {
         {"restoreTabs", true},
         {"openTabs", QStringList()},
         {"currentTab", ""},
+        {"secondPane", QStringList()},
+        {"shownTabs", QStringList()},
+        {"splitShare", 50},
         {"rememberPage", true},
         {"reloadChanged", true},
         {"pageFit", "width"},
@@ -167,7 +171,7 @@ void Settings::set(const QString &key, const QVariant &input) {
 void Settings::restore(const QString &key) { set(key, defaults()[key]); }
 
 void Settings::restoreAll() {
-    static const QStringList kept{"sources", "openTabs", "currentTab", "shortcuts"};
+    static const QStringList kept{"sources", "openTabs", "currentTab", "secondPane", "shownTabs", "shortcuts"};
     for (const QString &key : defaults().keys())
         if (!kept.contains(key))
             restore(key);

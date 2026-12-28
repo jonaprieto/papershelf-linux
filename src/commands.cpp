@@ -54,6 +54,8 @@ QList<Commands::Command> Commands::table() {
         {"showBookmarks", reading, "reader", tr("Show the bookmarks"), {}, ""},
         {"showOutline", reading, "reader", tr("Show the outline"), {}, "contents table"},
         {"showThumbnails", reading, "reader", tr("Show the page thumbnails"), {}, "contents pages"},
+        {"toggleSplit", reading, "reader", tr("Split or join the reader"), {"Ctrl+\\"}, "side by side two panes beside"},
+        {"otherPane", reading, "reader", tr("Move to the other pane"), {"F6"}, "split focus switch side"},
         {"closeTab", reading, "reader", tr("Close this tab"), {"Ctrl+W"}, ""},
         {"closeAllTabs", reading, "anywhere", tr("Close every tab"), {}, ""},
 
@@ -91,6 +93,7 @@ QList<Commands::Command> Commands::table() {
         {"addSource", library, "anywhere", tr("Add a folder to the library"), {"Ctrl+Shift+O"}, "source"},
         {"refresh", library, "anywhere", tr("Read the folders again"), {"Ctrl+R"}, "rescan reload scan"},
         {"openSelected", library, "library", tr("Open the selected paper"), {"Return", "Enter"}, ""},
+        {"openBeside", library, "library", tr("Open the selected paper beside the last one"), {"Shift+Return", "Shift+Enter"}, "split side by side pane"},
         {"clearFilters", library, "library", tr("Clear the search and the filters"), {}, "reset"},
         {"editDetails", library, "anywhere", tr("Edit the title, author and year"), {"E"}, "rename metadata identify ai"},
         {"editTags", library, "anywhere", tr("Tag this paper"), {"T"}, "label keyword category"},

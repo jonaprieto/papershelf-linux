@@ -77,7 +77,7 @@ Panel {
         else if (entry.kind === "page")
             win.reader.goToPage(entry.page, true)
         else if (entry.kind === "find") {
-            win.reader.contentsRail.find()
+            win.rails.contentsRail.find()
             backend.current.find(entry.words)
         } else
             Qt.callLater(() => win.run(entry.id))

@@ -115,8 +115,9 @@ struct App {
         backend->open(shelf(name));
         return QTest::qWaitFor([&] { return backend->current() && backend->current()->ready(); });
     }
+    QString reading() const { return backend->current() ? QFileInfo(backend->current()->path()).completeBaseName() : QString(); }
     QPoint onPage(int page, QPointF at) const {
-        auto *flick = this->at("pages");
+        auto *flick = item(this->at(backend->pane() == 1 ? "view1" : "view0"), "pages");
         auto *pane = flick->parentItem();
         while (pane && !pane->property("ratio").isValid())
             pane = pane->parentItem();
@@ -603,6 +604,125 @@ private slots:
         QTRY_VERIFY(!app.shown("palette"));
         app.backend->deleteTag("logic");
         QTRY_VERIFY(!cloud->isVisible());
+        QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
+    }
+
+    void twoPapersAreReadSideBySide() {
+        App app;
+        app.papers();
+        app.start();
+        QVERIFY(app.open("logic/order.pdf"));
+        auto *backend = app.backend.get();
+        const auto left = [&] { return app.at("view0"); };
+        const auto right = [&] { return app.at("view1"); };
+        const auto names = [&] {
+            QStringList out;
+            for (QObject *tab : backend->tabs())
+                out.append(QFileInfo(qobject_cast<Document *>(tab)->path()).completeBaseName());
+            return out;
+        };
+        const auto on = [&](QQuickItem *view) { return item(view, "pages"); };
+        QTRY_VERIFY(on(left())->hasActiveFocus());
+        app.press(Qt::Key_Backslash, Qt::ControlModifier);
+        QCOMPARE(backend->split(), 0);
+        QTRY_VERIFY(app.at("toast")->property("text").toString().contains("second paper"));
+
+        QVERIFY(app.open("sets.pdf"));
+        QVERIFY(app.open("types.pdf"));
+        const double whole = left()->width();
+        app.press(Qt::Key_Backslash, Qt::ControlModifier);
+        QCOMPARE(backend->split(), 2);
+        QCOMPARE(names(), (QStringList{"order", "types", "sets"}));
+        QCOMPARE(app.reading(), "types");
+        QTRY_VERIFY(right()->isVisible() && right()->property("ready").toBool() && left()->property("ready").toBool());
+        QVERIFY(std::abs(left()->width() - right()->width()) < 3);
+        QVERIFY(std::abs(left()->width() + right()->width() + 1 - whole) < 1);
+
+        app.press(Qt::Key_F6);
+        QCOMPARE(app.reading(), "sets");
+        QTRY_VERIFY(on(right())->hasActiveFocus());
+        QVERIFY(app.drag("Sets have elements"));
+        app.press('1');
+        QTRY_COMPARE(right()->property("doc").value<Document *>()->marks().size(), 1);
+        QVERIFY(left()->property("doc").value<Document *>()->marks().isEmpty());
+        QTest::mouseClick(app.window, Qt::LeftButton, {}, on(left())->mapToScene({60, 200}).toPoint());
+        QCOMPARE(app.reading(), "types");
+        QTRY_VERIFY(on(left())->hasActiveFocus());
+
+        app.press(Qt::Key_Tab, Qt::ControlModifier);
+        QCOMPARE(app.reading(), "order");
+        QCOMPARE(right()->property("doc").value<Document *>()->path(), QFileInfo(app.shelf("sets.pdf")).canonicalFilePath());
+        QTRY_VERIFY(left()->property("ready").toBool());
+        for (int i = 0; i < 5; ++i)
+            app.press('j');
+        QTRY_VERIFY(on(left())->property("contentY").toDouble() > 100);
+        QCOMPARE(on(right())->property("contentY").toDouble(), 0);
+
+        backend->openBeside(app.shelf("logic/order.pdf"));
+        QCOMPARE(names(), (QStringList{"types", "sets", "order"}));
+        QCOMPARE(backend->pane(), 1);
+        QCOMPARE(app.reading(), "order");
+        QTRY_VERIFY(on(right())->property("contentY").toDouble() > 100);
+        backend->closeTab(0);
+        QCOMPARE(backend->split(), 0);
+        QCOMPARE(names(), (QStringList{"sets", "order"}));
+        QCOMPARE(app.reading(), "order");
+        QTRY_VERIFY(!right()->isVisible());
+        QTRY_VERIFY(on(left())->property("contentY").toDouble() > 100);
+        QTRY_VERIFY(on(left())->hasActiveFocus());
+        QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
+    }
+
+    void aSplitIsRememberedAndEndsFromTheLibrary() {
+        App app;
+        app.papers();
+        app.start();
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QVERIFY(app.open("sets.pdf"));
+        app.press(Qt::Key_Escape);
+        QTRY_COMPARE(app.backend->currentIndex(), -1);
+        QTRY_VERIFY(app.at("grid")->hasActiveFocus());
+        app.press(Qt::Key_Return, Qt::ShiftModifier);
+        QCOMPARE(app.backend->split(), 1);
+        QCOMPARE(app.backend->pane(), 1);
+        QCOMPARE(app.reading(), "order");
+        app.backend->settings()->set("splitShare", 30);
+        QTRY_VERIFY(app.at("view0")->width() < app.at("view1")->width() / 2);
+
+        const auto again = [&] {
+            app.engine.reset();
+            app.backend.reset();
+            QCoreApplication::removeTranslator(app.translator.get());
+            app.start();
+        };
+        again();
+        QCOMPARE(app.backend->split(), 1);
+        QCOMPARE(app.backend->pane(), 1);
+        QCOMPARE(app.reading(), "order");
+        QTRY_VERIFY(app.at("view0")->property("ready").toBool() && app.at("view1")->property("ready").toBool());
+
+        app.press(Qt::Key_Escape);
+        QTRY_COMPARE(app.backend->currentIndex(), -1);
+        again();
+        QCOMPARE(app.backend->split(), 1);
+        QVERIFY(!app.backend->current());
+        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QTRY_VERIFY(app.at("grid")->hasActiveFocus());
+        app.press(Qt::Key_Return);
+        QCOMPARE(app.backend->split(), 0);
+        QCOMPARE(app.backend->tabs().size(), 2);
+        QVERIFY(app.backend->current());
+
+        app.backend->toggleSplit();
+        app.press(Qt::Key_F5);
+        QVERIFY(app.window->property("presenting").toBool());
+        QTRY_VERIFY(app.at("view0")->isVisible() && !app.at("view1")->isVisible());
+        app.press(Qt::Key_Escape);
+        QTRY_VERIFY(app.at("view0")->isVisible() && app.at("view1")->isVisible());
+        app.backend->closeAllTabs();
+        QCOMPARE(app.backend->split(), 0);
+        QTRY_VERIFY(!app.at("view1")->isVisible());
         QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
     }
 

@@ -160,10 +160,13 @@ Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
             if (old->path() != from)
                 continue;
             const int page = old->page();
-            m_tabs[i] = makeDocument(to);
+            Document *next = makeDocument(to);
+            m_tabs[i] = next;
             retire(old);
-            if (i == m_current)
-                qobject_cast<Document *>(m_tabs[i])->start(page);
+            const bool shown = std::ranges::count(m_shown, old) > 0;
+            std::ranges::replace(m_shown, old, next);
+            if (shown && m_current >= 0)
+                next->start(page);
             emit tabsChanged();
             emit currentChanged();
         }
@@ -234,13 +237,25 @@ void Backend::start() {
     loadPasswords();
     loadTags();
     if (m_settings.value("restoreTabs").toBool()) {
-        for (const QString &path : m_settings.value("openTabs").toStringList())
-            if (QFileInfo(path).isFile())
-                m_tabs.append(makeDocument(path));
-        emit tabsChanged();
-        for (int i = 0; i < m_tabs.size(); ++i)
-            if (qobject_cast<Document *>(m_tabs[i])->path() == m_settings.value("currentTab").toString())
-                setCurrentIndex(i);
+        const QStringList second = m_settings.value("secondPane").toStringList();
+        const QStringList shown = m_settings.value("shownTabs").toStringList();
+        const QString last = m_settings.value("currentTab").toString();
+        Document *wanted = nullptr;
+        int first = 0;
+        for (const QString &path : m_settings.value("openTabs").toStringList()) {
+            if (!QFileInfo(path).isFile())
+                continue;
+            Document *document = makeDocument(path);
+            m_tabs.append(document);
+            const int pane = second.contains(path) ? 1 : 0;
+            first += 1 - pane;
+            if (shown.contains(path))
+                m_shown[pane] = document;
+            if (path == last)
+                wanted = document;
+        }
+        m_split = first;
+        arrange(wanted);
     }
 }
 
@@ -360,30 +375,47 @@ void Backend::writeSidecar(Document *document) {
     checkNotes();
 }
 
-void Backend::open(const QString &path, int page, const QString &words) {
+int Backend::tabFor(const QString &path, int page, bool *isNew) {
     const QString real = canonical(path);
     if (!QFileInfo(real).isFile()) {
         emit message(tr("%1 is no longer there.").arg(QFileInfo(path).fileName()));
-        return;
+        return -1;
     }
-    for (int i = 0; i < m_tabs.size(); ++i) {
-        auto *document = qobject_cast<Document *>(m_tabs[i]);
-        if (document->path() != real)
-            continue;
-        setCurrentIndex(i);
-        if (page >= 0)
-            emit document->goTo(page, 0);
-        if (!words.isEmpty())
-            document->find(words);
-        return;
-    }
+    for (int i = 0; i < m_tabs.size(); ++i)
+        if (qobject_cast<Document *>(m_tabs[i])->path() == real)
+            return i;
+    *isNew = true;
     Document *document = makeDocument(real);
     document->start(page >= 0 ? page : startPage(real));
-    m_tabs.append(document);
+    const int index = m_split > 0 && m_pane == 0 ? m_split++ : int(m_tabs.size());
+    m_tabs.insert(index, document);
     emit tabsChanged();
-    setCurrentIndex(int(m_tabs.size()) - 1);
+    return index;
+}
+
+void Backend::open(const QString &path, int page, const QString &words) {
+    bool isNew = false;
+    const int index = tabFor(path, page, &isNew);
+    if (index < 0)
+        return;
+    auto *document = qobject_cast<Document *>(m_tabs[index]);
+    setCurrentIndex(index);
+    if (page >= 0 && !isNew)
+        emit document->goTo(page, 0);
     if (!words.isEmpty())
         document->find(words);
+}
+
+void Backend::openBeside(const QString &path) {
+    bool isNew = false;
+    const int index = tabFor(path, -1, &isNew);
+    if (index < 0)
+        return;
+    const bool alone = m_split == 0 && (!m_shown[0] || m_shown[0] == m_tabs[index]);
+    if (alone || paneOf(index) != m_pane)
+        setCurrentIndex(index);
+    else
+        putBeside(index);
 }
 
 void Backend::openPaths(const QStringList &paths) {
@@ -406,16 +438,120 @@ void Backend::dropped(const QList<QUrl> &urls) {
     openPaths(paths);
 }
 
-void Backend::setCurrentIndex(int index) {
-    index = std::clamp(index, -1, int(m_tabs.size()) - 1);
-    if (index == m_current)
-        return;
-    m_current = index;
-    if (Document *document = current())
-        document->start(startPage(document->path()));
+void Backend::arrange(Document *wanted, bool tabsMoved) {
+    emit panesChanging();
+    if (m_split >= m_tabs.size())
+        m_split = 0;
+    m_current = wanted ? int(m_tabs.indexOf(wanted)) : -1;
+    if (m_current >= 0)
+        m_pane = paneOf(m_current);
+    else if (m_split == 0)
+        m_pane = 0;
+    if (wanted)
+        m_shown[m_pane] = wanted;
+    if (m_split == 0)
+        m_shown[1] = nullptr;
+    for (int pane = 0; m_split > 0 && pane < 2; ++pane)
+        if (const auto index = m_tabs.indexOf(m_shown[pane]); index < 0 || paneOf(int(index)) != pane)
+            m_shown[pane] = qobject_cast<Document *>(m_tabs[pane == 0 ? 0 : m_split]);
+    if (m_current >= 0)
+        for (Document *document : m_shown)
+            if (document)
+                document->start(startPage(document->path()));
     readBookmarks();
+    if (tabsMoved)
+        emit tabsChanged();
     emit currentChanged();
     rememberTabs();
+}
+
+void Backend::setCurrentIndex(int index) {
+    index = std::clamp(index, -1, int(m_tabs.size()) - 1);
+    if (index != m_current)
+        arrange(index < 0 ? nullptr : qobject_cast<Document *>(m_tabs[index]), false);
+}
+
+void Backend::stepTab(int by) {
+    const int from = m_pane == 0 ? 0 : m_split;
+    const int count = (m_split > 0 && m_pane == 0 ? m_split : int(m_tabs.size())) - from;
+    if (count == 0)
+        return;
+    const int at = m_current >= 0 ? m_current - from : by > 0 ? -1 : 0;
+    setCurrentIndex(from + ((at + by) % count + count) % count);
+}
+
+Document *Backend::neighbour(int index) const {
+    const auto inPane = [&](int other) { return other >= 0 && other < m_tabs.size() && paneOf(other) == paneOf(index); };
+    return inPane(index + 1) ? qobject_cast<Document *>(m_tabs[index + 1]) : inPane(index - 1) ? qobject_cast<Document *>(m_tabs[index - 1]) : nullptr;
+}
+
+Document *Backend::takeTab(int index) {
+    const int pane = paneOf(index);
+    if (m_shown[pane] == m_tabs[index])
+        m_shown[pane] = neighbour(index);
+    if (index < m_split && --m_split == 0) {
+        m_shown = {m_shown[1], nullptr};
+        m_pane = 0;
+    }
+    return qobject_cast<Document *>(m_tabs.takeAt(index));
+}
+
+void Backend::putBeside(int index) {
+    if (index < 0 || index >= m_tabs.size())
+        return;
+    if (m_split == 0) {
+        Document *left = m_shown[0];
+        if (!left || left == m_tabs[index]) {
+            toggleSplit();
+            return;
+        }
+        Document *document = takeTab(index);
+        m_split = int(m_tabs.size());
+        m_tabs.append(document);
+        arrange(document);
+        return;
+    }
+    const bool second = paneOf(index) == 1;
+    Document *document = takeTab(index);
+    if (second && m_split > 0)
+        m_tabs.insert(m_split++, document);
+    else
+        m_tabs.append(document);
+    arrange(document);
+}
+
+void Backend::toggleSplit() {
+    if (m_split > 0) {
+        joinPanes();
+        return;
+    }
+    if (m_tabs.size() < 2) {
+        emit message(tr("Open a second paper to read two side by side."));
+        return;
+    }
+    Document *left = m_shown[0] ? m_shown[0] : qobject_cast<Document *>(m_tabs.first());
+    Document *right = neighbour(int(m_tabs.indexOf(left)));
+    m_tabs.removeOne(right);
+    m_split = int(m_tabs.size());
+    m_tabs.append(right);
+    m_shown = {left, right};
+    arrange(left);
+}
+
+void Backend::joinPanes() {
+    if (m_split == 0)
+        return;
+    Document *kept = m_shown[m_pane];
+    if (m_pane == 1)
+        std::rotate(m_tabs.begin(), m_tabs.begin() + m_split, m_tabs.end());
+    m_split = 0;
+    m_shown = {kept, nullptr};
+    arrange(m_current >= 0 ? kept : nullptr);
+}
+
+void Backend::otherPane() {
+    if (m_split > 0)
+        setCurrentIndex(int(m_tabs.indexOf(m_shown[1 - m_pane])));
 }
 
 void Backend::retire(Document *document) {
@@ -430,44 +566,35 @@ void Backend::retire(Document *document) {
 void Backend::closeTab(int index) {
     if (index < 0 || index >= m_tabs.size())
         return;
-    auto *document = qobject_cast<Document *>(m_tabs.takeAt(index));
-    if (m_current > index || m_current == m_tabs.size())
-        --m_current;
-    if (Document *next = current())
-        next->start(startPage(next->path()));
-    readBookmarks();
-    emit tabsChanged();
-    emit currentChanged();
+    Document *reading = current();
+    const int pane = paneOf(index);
+    Document *document = takeTab(index);
+    if (reading == document)
+        reading = m_shown[pane] ? m_shown[pane] : m_shown[0];
+    arrange(reading);
     retire(document);
-    rememberTabs();
 }
 
 void Backend::closeAllTabs() {
     const QList<QObject *> tabs = std::exchange(m_tabs, {});
-    m_current = -1;
-    emit tabsChanged();
-    emit currentChanged();
+    m_shown = {};
+    m_split = 0;
+    arrange(nullptr);
     for (QObject *tab : tabs)
         retire(qobject_cast<Document *>(tab));
-    rememberTabs();
-}
-
-void Backend::moveTab(int from, int to) {
-    if (from == to || from < 0 || to < 0 || from >= m_tabs.size() || to >= m_tabs.size())
-        return;
-    QObject *shown = current();
-    m_tabs.move(from, to);
-    m_current = int(m_tabs.indexOf(shown));
-    emit tabsChanged();
-    emit currentChanged();
-    rememberTabs();
 }
 
 void Backend::rememberTabs() {
-    QStringList paths;
-    for (QObject *tab : std::as_const(m_tabs))
-        paths.append(qobject_cast<Document *>(tab)->path());
-    m_settings.set("openTabs", paths);
+    const auto paths = [](const auto &documents) {
+        QStringList out;
+        for (QObject *tab : documents)
+            if (tab)
+                out.append(qobject_cast<Document *>(tab)->path());
+        return out;
+    };
+    m_settings.set("openTabs", paths(m_tabs));
+    m_settings.set("secondPane", m_split > 0 ? paths(m_tabs.mid(m_split)) : QStringList());
+    m_settings.set("shownTabs", paths(m_shown));
     m_settings.set("currentTab", current() ? current()->path() : QString());
 }
 

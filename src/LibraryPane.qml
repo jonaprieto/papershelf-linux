@@ -27,6 +27,7 @@ Item {
     function openSelected() { if (selectedPath !== "") openRow(view.currentIndex) }
     function openRow(row) {
         const paper = shelf.at(row)
+        backend.joinPanes()
         backend.open(paper.path, paper.hitPage > 0 ? paper.hitPage - 1 : -1, paper.hitWords)
     }
     function show(mode) {
@@ -124,8 +125,10 @@ Item {
     component PaperMenu: Menu {
         id: choices
         property var paper: ({})
-        function showFor(row) { paper = pane.shelf.at(row); popup() }
-        MenuItem { text: qsTr("Open"); onTriggered: backend.open(choices.paper.path) }
+        property int row: 0
+        function showFor(at) { row = at; paper = pane.shelf.at(at); popup() }
+        MenuItem { text: qsTr("Open"); onTriggered: pane.openRow(choices.row) }
+        MenuItem { text: qsTr("Open beside"); onTriggered: backend.openBeside(choices.paper.path) }
         MenuItem { text: qsTr("Edit the details"); onTriggered: win.editDetails(choices.paper.path) }
         MenuItem { text: qsTr("Tags"); onTriggered: win.editTags(choices.paper.path) }
         MenuItem { text: qsTr("Citation"); onTriggered: win.editCitation(choices.paper.path) }

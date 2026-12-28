@@ -9,6 +9,7 @@
 #include <QTimer>
 #include <QVariantList>
 
+#include <array>
 #include <functional>
 #include <memory>
 
@@ -65,6 +66,9 @@ class Backend : public QObject {
     Q_PROPERTY(Citations *citations READ citations CONSTANT)
     Q_PROPERTY(Agent *identifier READ identifier CONSTANT)
     Q_PROPERTY(QList<QObject *> tabs READ tabs NOTIFY tabsChanged)
+    Q_PROPERTY(int split READ split NOTIFY tabsChanged)
+    Q_PROPERTY(QList<QObject *> panes READ panes NOTIFY currentChanged)
+    Q_PROPERTY(int pane READ pane NOTIFY currentChanged)
     Q_PROPERTY(int currentIndex READ currentIndex WRITE setCurrentIndex NOTIFY currentChanged)
     Q_PROPERTY(Document *current READ current NOTIFY currentChanged)
     Q_PROPERTY(bool loaded READ loaded NOTIFY loadedChanged)
@@ -91,6 +95,9 @@ public:
     Citations *citations() { return &m_citations; }
     Agent *identifier() { return &m_identifier; }
     QList<QObject *> tabs() const { return m_tabs; }
+    int split() const { return m_split; }
+    QList<QObject *> panes() const { return m_split > 0 ? QList<QObject *>{m_shown[0], m_shown[1]} : QList<QObject *>{m_shown[0]}; }
+    int pane() const { return m_pane; }
     int currentIndex() const { return m_current; }
     void setCurrentIndex(int index);
     Document *current() const { return m_current >= 0 ? qobject_cast<Document *>(m_tabs[m_current]) : nullptr; }
@@ -116,7 +123,12 @@ public:
     Q_INVOKABLE void dropped(const QList<QUrl> &urls);
     Q_INVOKABLE void closeTab(int index);
     Q_INVOKABLE void closeAllTabs();
-    Q_INVOKABLE void moveTab(int from, int to);
+    Q_INVOKABLE void stepTab(int by);
+    Q_INVOKABLE void openBeside(const QString &path);
+    Q_INVOKABLE void putBeside(int index);
+    Q_INVOKABLE void toggleSplit();
+    Q_INVOKABLE void joinPanes();
+    Q_INVOKABLE void otherPane();
 
     Q_INVOKABLE void pickFile();
     Q_INVOKABLE void pickFolder();
@@ -162,6 +174,7 @@ public:
 
 signals:
     void tabsChanged();
+    void panesChanging();
     void currentChanged();
     void notesChanged();
     void passagesFound(const QString &query, const QVariantList &hits);
@@ -181,6 +194,11 @@ private:
     int startPage(const QString &path);
     void savePage(Document *document);
     void writeSidecar(Document *document);
+    int tabFor(const QString &path, int page, bool *isNew);
+    int paneOf(int index) const { return m_split > 0 && index >= m_split ? 1 : 0; }
+    Document *neighbour(int index) const;
+    Document *takeTab(int index);
+    void arrange(Document *wanted, bool tabsMoved = true);
     void rememberTabs();
     void sendSources();
     void sharePasswords();
@@ -214,6 +232,9 @@ private:
 
     QList<QObject *> m_tabs;
     int m_current = -1;
+    int m_split = 0;
+    int m_pane = 0;
+    std::array<Document *, 2> m_shown{};
     bool m_loaded = false;
     QString m_stage;
     int m_stageDone = 0;

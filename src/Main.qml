@@ -22,7 +22,8 @@ ApplicationWindow {
     readonly property bool reading: backend.current !== null
     readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || citationPanel.visible || bibliography.visible || meanings.visible || question.visible
     readonly property bool typing: activeFocusItem !== null && activeFocusItem["cursorPosition"] !== undefined && activeFocusItem["readOnly"] !== true
-    readonly property alias reader: readerPane
+    readonly property PageView reader: readerPane.active
+    readonly property alias rails: readerPane
     readonly property QtObject paper: backend.current
     readonly property color pageColour: ({ "sepia": "#faedd1", "tint": "#6b665c", "night": "#000000" })[backend.settings.pageColour] || "#ffffff"
     property bool presenting: false
@@ -74,8 +75,8 @@ ApplicationWindow {
             doc.clearSelection()
         else if (doc && doc.selectedMark !== "")
             doc.selectedMark = ""
-        else if (reader.armed !== "" && doc)
-            reader.armed = ""
+        else if (rails.armed !== "" && doc)
+            rails.armed = ""
         else if (doc)
             backend.currentIndex = -1
         else if (backend.shelf.query !== "")
@@ -94,8 +95,8 @@ ApplicationWindow {
         case "palette": finder.show(""); break
         case "focusSearch": backend.currentIndex = -1; library.focusSearch(); break
         case "showLibrary": backend.currentIndex = -1; break
-        case "nextTab": if (backend.tabs.length > 0) backend.currentIndex = (backend.currentIndex + 1) % backend.tabs.length; break
-        case "previousTab": if (backend.tabs.length > 0) backend.currentIndex = (Math.max(backend.currentIndex, 0) + backend.tabs.length - 1) % backend.tabs.length; break
+        case "nextTab": backend.stepTab(1); break
+        case "previousTab": backend.stepTab(-1); break
         case "back": if (ready) reader.step(-1); break
         case "forward": if (ready) reader.step(1); break
         case "shortcuts": shortcuts.open(); break
@@ -116,7 +117,7 @@ ApplicationWindow {
         case "pageColourSepia": settings.pageColour = "sepia"; break
         case "pageColourTint": settings.pageColour = "tint"; break
         case "pageColourNight": settings.pageColour = "night"; break
-        case "findInDocument": reader.contentsRail.find(); break
+        case "findInDocument": rails.contentsRail.find(); break
         case "findNext": if (ready) doc.stepHit(1); break
         case "findPrevious": if (ready) doc.stepHit(-1); break
         case "goToPage": finder.show(":"); break
@@ -134,19 +135,22 @@ ApplicationWindow {
         case "showOutline": settings.contentsMode = "outline"; settings.contentsShown = true; break
         case "showThumbnails": settings.contentsMode = "pages"; settings.contentsShown = true; break
         case "closeTab": backend.closeTab(backend.currentIndex); break
+        case "toggleSplit": backend.toggleSplit(); break
+        case "otherPane": backend.otherPane(); break
+        case "openBeside": if (path !== "") backend.openBeside(path); break
         case "closeAllTabs": backend.closeAllTabs(); break
-        case "armHighlighter": if (ready && doc.canMark) reader.armed = reader.armed === "" ? reader.lastStyle() : ""; else if (ready) say(doc.whyNoMarks); break
+        case "armHighlighter": if (ready && doc.canMark) rails.armed = rails.armed === "" ? reader.lastStyle() : ""; else if (ready) say(doc.whyNoMarks); break
         case "addNote": reader.writeNote(); break
-        case "reply": if (ready && doc.selectedMark !== "") { settings.notesShown = true; reader.notesRail.edit("reply") } break
+        case "reply": if (ready && doc.selectedMark !== "") { settings.notesShown = true; rails.notesRail.edit("reply") } break
         case "askAI": askPanel.ask("selection"); break
         case "askNotes": askPanel.ask("notes"); break
         case "askPaper": askPanel.ask("paper"); break
         case "meanings": if (doc) meanings.open(); break
-        case "focusNotes": settings.notesShown = true; Qt.callLater(reader.notesRail.focusList); break
+        case "focusNotes": settings.notesShown = true; Qt.callLater(rails.notesRail.focusList); break
         case "focusPages": reader.focusPages(); break
         case "syncNotes": backend.syncNotes(); break
-        case "nextMark": if (ready) doc.stepMark(1, reader.notesRail.onlyStyle); break
-        case "previousMark": if (ready) doc.stepMark(-1, reader.notesRail.onlyStyle); break
+        case "nextMark": if (ready) doc.stepMark(1, rails.notesRail.onlyStyle); break
+        case "previousMark": if (ready) doc.stepMark(-1, rails.notesRail.onlyStyle); break
         case "deleteMark": if (ready && doc.selectedMark !== "") doc.deleteMark(doc.selectedMark); break
         case "deleteAllMarks": if (ready && doc.marks.length > 0) confirm(qsTr("Delete every mark and note in this paper? You can undo it until you close the tab."), qsTr("Delete"), () => doc.deleteAllMarks()); break
         case "copyText": if (ready) backend.copy(doc.hasSelection ? doc.selectedText : doc.mark(doc.selectedMark).quoted || ""); break
@@ -214,44 +218,9 @@ ApplicationWindow {
                     IconBtn { glyph: "sidebar"; visible: !win.reading; chosen: backend.settings.sidebarShown; tip: qsTr("Sidebar"); onClicked: win.run("toggleSidebar") }
                     Btn { text: qsTr("Library"); chosen: !win.reading; onClicked: backend.currentIndex = -1 }
 
-                    ListView {
-                        id: tabs
-                        objectName: "tabs"
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        orientation: ListView.Horizontal
-                        layoutDirection: win.rightToLeft ? Qt.RightToLeft : Qt.LeftToRight
-                        spacing: 2
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        model: backend.tabs
-                        currentIndex: backend.currentIndex
-                        highlightMoveDuration: 0
-                        delegate: AbstractButton {
-                            id: tab
-                            required property int index
-                            required property var modelData
-                            readonly property bool current: index === backend.currentIndex
-                            objectName: "tab" + index
-                            width: Math.max(90, Math.min(210, (tabs.width - tabs.count * 2) / Math.max(1, tabs.count)))
-                            height: ListView.view ? ListView.view.height : 40
-                            topInset: 5
-                            bottomInset: 5
-                            focusPolicy: Qt.NoFocus
-                            Accessible.name: modelData ? modelData.title : ""
-                            onClicked: backend.currentIndex = index
-                            background: Rectangle { radius: Math.min(6, theme.radius); color: tab.current ? theme.raised : tab.hovered ? theme.sunken : "transparent"; border.color: tab.current ? theme.line : "transparent" }
-                            contentItem: RowLayout {
-                                spacing: 2
-                                Label { Layout.fillWidth: true; Layout.leftMargin: 8; text: tab.modelData ? tab.modelData.title : ""; elide: Text.ElideRight; font.pixelSize: 12; opacity: tab.current ? 1 : 0.7 }
-                                IconBtn { glyph: "close"; size: 11; implicitWidth: 22; implicitHeight: 22; visible: tab.hovered || tab.current; tip: qsTr("Close"); onClicked: backend.closeTab(tab.index) }
-                            }
-                            TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: backend.closeTab(tab.index) }
-                            ToolTip.visible: hovered
-                            ToolTip.delay: 700
-                            ToolTip.text: modelData ? modelData.title + "\n" + backend.shortPath(modelData.path) : ""
-                        }
-                    }
+                    TabStrip { objectName: "tabs"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1 }
+                    Rectangle { visible: backend.split > 0; Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: theme.line }
+                    TabStrip { objectName: "tabs1"; pane: 1; visible: backend.split > 0; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1 }
 
                     IconBtn { glyph: "search"; tip: qsTr("Papers and commands") + "  " + backend.commands.keysOf("palette"); onClicked: finder.show("") }
                     IconBtn { glyph: "gear"; tip: qsTr("Settings"); onClicked: win.openSettings("") }
@@ -282,13 +251,16 @@ ApplicationWindow {
                     id: readerPane
                     anchors.fill: parent
                     visible: win.reading
-                    doc: win.paper
                     presenting: win.presenting
                 }
                 DropArea {
                     anchors.fill: parent
                     keys: ["text/uri-list"]
-                    onDropped: drop => backend.dropped(drop.urls)
+                    onDropped: drop => {
+                        if (win.reading && readerPane.split && readerPane.paneAt(drop.x) !== backend.pane)
+                            backend.otherPane()
+                        backend.dropped(drop.urls)
+                    }
                 }
             }
         }

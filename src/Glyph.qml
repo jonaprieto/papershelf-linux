@@ -34,6 +34,7 @@ Item {
         "page": "M6 3 H18 V21 H6 Z",
         "screen": "M3 5 H21 V16 H3 Z M9 20 H15 M12 16 V20",
         "check": "M5 12.5 L10 17.5 L19 7.5",
+        "split": "M4 5 H20 V19 H4 Z M12 5 V19",
         "quote": "M4 17 V11 C4 8 6 6.5 9 6 M4 11.5 H9 V17 H4 M14 17 V11 C14 8 16 6.5 19 6 M14 11.5 H19 V17 H14",
         "undo": "M8 5 L4 9 L8 13 M4 9 H14 A5 5 0 0 1 14 19 H9"
     })

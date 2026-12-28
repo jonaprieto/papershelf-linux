@@ -18,6 +18,7 @@
         <file alias="MarkBar.qml">MarkBar.qml</file>
         <file alias="MeaningsPanel.qml">MeaningsPanel.qml</file>
         <file alias="NotesRail.qml">NotesRail.qml</file>
+        <file alias="PageView.qml">PageView.qml</file>
         <file alias="PalettePanel.qml">PalettePanel.qml</file>
         <file alias="Panel.qml">Panel.qml</file>
         <file alias="ReaderPane.qml">ReaderPane.qml</file>
@@ -26,6 +27,7 @@
         <file alias="Sidebar.qml">Sidebar.qml</file>
         <file alias="Splitter.qml">Splitter.qml</file>
         <file alias="StylesEditor.qml">StylesEditor.qml</file>
+        <file alias="TabStrip.qml">TabStrip.qml</file>
         <file alias="TagPanel.qml">TagPanel.qml</file>
         <file alias="TagPill.qml">TagPill.qml</file>
         <file alias="papershelf.svg">../share/papershelf.svg</file>
