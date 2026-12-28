@@ -125,7 +125,7 @@ Rectangle {
                 text: modelData.text
                 glyph: modelData.glyph
                 tally: sidebar.shelf.counts[modelData.id] || 0
-                current: backend.currentIndex < 0 && sidebar.shelf.view === modelData.id && sidebar.shelf.folder === ""
+                current: backend.tabs.currentIndex < 0 && sidebar.shelf.view === modelData.id && sidebar.shelf.folder === ""
                 onClicked: {
                     sidebar.shelf.view = modelData.id;
                     sidebar.chosen();
@@ -171,7 +171,7 @@ Rectangle {
                 folds: modelData.children
                 open: modelData.open
                 lost: modelData.missing
-                current: backend.currentIndex < 0 && sidebar.shelf.folder === modelData.path
+                current: backend.tabs.currentIndex < 0 && sidebar.shelf.folder === modelData.path
                 onClicked: {
                     sidebar.shelf.folder = modelData.path;
                     sidebar.chosen();

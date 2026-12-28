@@ -6,14 +6,14 @@ import QtQuick.Layouts
 Panel {
     id: panel
     property bool sourceShown: false
-    readonly property var agent: backend.agent
-    readonly property var question: backend.question
+    readonly property var agent: backend.assistant.agent
+    readonly property var question: backend.assistant.question
     readonly property string kind: question.kind || ""
 
     function ask(kind) {
         sourceShown = kind === "selection";
-        backend.prepareQuestion(kind);
-        if (backend.question.kind !== kind)
+        backend.assistant.prepareQuestion(kind);
+        if (backend.assistant.question.kind !== kind)
             return;
         box.text = backend.settings.aiQuestion !== "" ? backend.settings.aiQuestion : kind === "selection" ? qsTr("Explain this passage, and separate what it states from your own reading.") : kind === "notes" ? qsTr("Sum up my notes, and list the questions I left open.") : qsTr("What does this paper claim, and how does it support it?");
         open();
@@ -155,11 +155,11 @@ Panel {
                 onClicked: backend.copy(panel.agent.answer)
             }
             Btn {
-                visible: panel.agent.answer !== "" && !panel.agent.running && (panel.question.markId || "") !== "" && backend.current !== null && backend.current.canMark
+                visible: panel.agent.answer !== "" && !panel.agent.running && (panel.question.markId || "") !== "" && backend.tabs.current !== null && backend.tabs.current.canMark
                 text: qsTr("Keep as a reply")
                 tip: qsTr("Saves the answer in the mark's note, signed %1").arg(panel.agent.name)
                 onClicked: {
-                    backend.keepAnswer();
+                    backend.assistant.keepAnswer();
                     panel.close();
                 }
             }

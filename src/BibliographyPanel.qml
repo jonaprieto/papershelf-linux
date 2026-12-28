@@ -11,7 +11,7 @@ Panel {
     function show() {
         citations.gather();
         open();
-        backend.identifier.refresh();
+        backend.assistant.identifier.refresh();
         list.forceActiveFocus();
         list.currentIndex = 0;
     }
@@ -202,8 +202,8 @@ Panel {
             Btn {
                 visible: backend.settings.aiEnabled
                 enabled: !panel.citations.working && panel.citations.incomplete > 0
-                text: qsTr("Ask %1").arg(backend.identifier.name)
-                onClicked: win.confirm(qsTr("Ask %1 to complete %Ln citations? It is one request each, with the text of the first pages. What it answers is kept as it arrives, so read it before you cite.", "", panel.citations.incomplete).arg(backend.identifier.name), qsTr("Ask"), () => panel.citations.completeAll(true))
+                text: qsTr("Ask %1").arg(backend.assistant.identifier.name)
+                onClicked: win.confirm(qsTr("Ask %1 to complete %Ln citations? It is one request each, with the text of the first pages. What it answers is kept as it arrives, so read it before you cite.", "", panel.citations.incomplete).arg(backend.assistant.identifier.name), qsTr("Ask"), () => panel.citations.completeAll(true))
             }
             Item {
                 Layout.fillWidth: true

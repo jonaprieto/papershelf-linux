@@ -272,11 +272,11 @@ private slots:
     }
 
     void suggestedTagsAreCleaned() {
-        QCOMPARE(Backend::readTags("Sure: {\"tags\": [\"Logic\", \"order theory\", \"ORDER theory\", \" lattices \", \"\", 3, \"" +
-                                       QString(60, 'x') + "\"]}",
-                                   {"logic"}, {"Lattices"}),
+        QCOMPARE(Assistant::readTags("Sure: {\"tags\": [\"Logic\", \"order theory\", \"ORDER theory\", \" lattices \", \"\", 3, \"" +
+                                         QString(60, 'x') + "\"]}",
+                                     {"logic"}, {"Lattices"}),
                  (QStringList{"order theory", "Lattices"}));
-        QVERIFY(Backend::readTags("no idea", {}, {}).isEmpty());
+        QVERIFY(Assistant::readTags("no idea", {}, {}).isEmpty());
     }
 
     void matchesInsideTheTextJoinLater() {
@@ -347,8 +347,8 @@ private slots:
         Backend backend(places(dir));
         backend.settings()->set("markAuthor", "Ada");
         backend.start();
-        backend.open(pdf);
-        Document *document = backend.current();
+        backend.tabs()->open(pdf);
+        Document *document = backend.tabs()->current();
         QVERIFY(document);
         QTRY_VERIFY(document->ready());
         QVERIFY(document->canMark());
@@ -407,8 +407,8 @@ private slots:
         const QString pdf = QDir(dir.path()).canonicalPath() + "/two.pdf";
         QVERIFY(writeSample(pdf, {.pages = {{"ends here"}, {"starts there"}}}));
         Backend backend(places(dir));
-        backend.open(pdf);
-        Document *document = backend.current();
+        backend.tabs()->open(pdf);
+        Document *document = backend.tabs()->current();
         QTRY_VERIFY(document->ready());
         QVERIFY(select(document, "here"));
         document->wantPage(1);
@@ -426,8 +426,8 @@ private slots:
         const QString pdf = QDir(dir.path()).canonicalPath() + "/live.pdf";
         QVERIFY(writeSample(pdf, {}));
         Backend backend(places(dir));
-        backend.open(pdf);
-        Document *document = backend.current();
+        backend.tabs()->open(pdf);
+        Document *document = backend.tabs()->current();
         QTRY_VERIFY(document->ready());
         QSignalSpy changed(document, &Document::changedOnDisk);
         QVERIFY(writeSample(pdf, {.pages = {{"One"}, {"Two"}, {"Three"}}}));
@@ -446,10 +446,10 @@ private slots:
         QVERIFY(writeSample(pdf, {.pages = {{"Do not lose me"}}}));
         {
             Backend backend(places(dir));
-            backend.open(pdf);
-            QTRY_VERIFY(backend.current()->ready());
-            QVERIFY(select(backend.current(), "lose"));
-            backend.current()->highlight(backend.current()->styles()[0].toMap()["id"].toString());
+            backend.tabs()->open(pdf);
+            QTRY_VERIFY(backend.tabs()->current()->ready());
+            QVERIFY(select(backend.tabs()->current(), "lose"));
+            backend.tabs()->current()->highlight(backend.tabs()->current()->styles()[0].toMap()["id"].toString());
         }
         PdfFile file;
         QVERIFY(file.open(pdf));
@@ -471,8 +471,8 @@ private slots:
             backend.shelf()->setQuery("beta");
             QTRY_COMPARE(backend.shelf()->count(), 1);
             QCOMPARE(backend.shelf()->at(0)["hitPage"], 2);
-            backend.open(root + "/find.pdf");
-            Document *document = backend.current();
+            backend.tabs()->open(root + "/find.pdf");
+            Document *document = backend.tabs()->current();
             QCOMPARE(document->title(), "Finding");
             QTRY_VERIFY(document->ready());
             document->find("alpha");
@@ -482,16 +482,16 @@ private slots:
             QCOMPARE(document->hit(), 1);
             QCOMPARE(document->hitRects(2).size(), 1);
             document->setPage(2);
-            backend.toggleBookmark();
-            QCOMPARE(backend.bookmarks().size(), 1);
+            backend.bookmarks()->toggle();
+            QCOMPARE(backend.bookmarks()->all().size(), 1);
         }
         Backend backend(places(dir));
         backend.start();
-        QCOMPARE(backend.tabs().size(), 1);
-        QVERIFY(backend.current());
-        QTRY_VERIFY(backend.current()->ready());
-        QCOMPARE(backend.current()->page(), 2);
-        QVERIFY(backend.isBookmarked(2));
+        QCOMPARE(backend.tabs()->all().size(), 1);
+        QVERIFY(backend.tabs()->current());
+        QTRY_VERIFY(backend.tabs()->current()->ready());
+        QCOMPARE(backend.tabs()->current()->page(), 2);
+        QVERIFY(backend.bookmarks()->all().first().toMap()["page"].toInt() == 2);
         QTRY_COMPARE(backend.shelf()->at(0)["page"], 3);
     }
 
@@ -501,12 +501,12 @@ private slots:
         QVERIFY(writeSample(pdf, {}));
         Backend backend(places(dir));
         const QString name = dir.filePath("socket");
-        QVERIFY(!Backend::handOver(name, {pdf}));
+        QVERIFY(!Instance::handOver(name, {pdf}));
         QVERIFY(backend.listen(name));
         QSignalSpy raised(&backend, &Backend::raiseWanted);
-        QVERIFY(Backend::handOver(name, {pdf}));
+        QVERIFY(Instance::handOver(name, {pdf}));
         QTRY_COMPARE(raised.size(), 1);
-        QCOMPARE(backend.tabs().size(), 1);
+        QCOMPARE(backend.tabs()->all().size(), 1);
     }
 
     void theAgentGetsNoToolsAndTheSourceIsFenced() {
@@ -573,13 +573,13 @@ private slots:
     }
 
     void readsWhatThePaperIs() {
-        const QVariantMap found = Backend::readIdentity(
+        const QVariantMap found = Assistant::readIdentity(
             "Here:\n```json\n{\"title\": \"On  Shelves\", \"authors\": [\"A. B.\", \"C. D.\"], \"year\": \"1999\"}\n```");
         QCOMPARE(found["title"], "On Shelves");
         QCOMPARE(found["author"], "A. B., C. D.");
         QCOMPARE(found["year"], 1999);
-        QVERIFY(Backend::readIdentity("I do not know").isEmpty());
-        QCOMPARE(Backend::readIdentity("{\"title\": \"X\", \"authors\": [], \"year\": null}")["year"], 0);
+        QVERIFY(Assistant::readIdentity("I do not know").isEmpty());
+        QCOMPARE(Assistant::readIdentity("{\"title\": \"X\", \"authors\": [], \"year\": null}")["year"], 0);
     }
 };
 

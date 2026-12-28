@@ -286,7 +286,7 @@ Panel {
                                 text: qsTr("Open")
                                 onClicked: {
                                     panel.close();
-                                    backend.open(card.modelData.path);
+                                    backend.tabs.open(card.modelData.path);
                                 }
                             }
                             IconBtn {

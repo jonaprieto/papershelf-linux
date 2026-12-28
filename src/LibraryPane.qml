@@ -46,8 +46,8 @@ Item {
     }
     function openRow(row) {
         const paper = shelf.at(row);
-        backend.joinPanes();
-        backend.open(paper.path, paper.hitPage > 0 ? paper.hitPage - 1 : -1, paper.hitWords);
+        backend.tabs.joinPanes();
+        backend.tabs.open(paper.path, paper.hitPage > 0 ? paper.hitPage - 1 : -1, paper.hitWords);
     }
     function show(mode) {
         coversAnyway = mode === "covers";
@@ -187,7 +187,7 @@ Item {
         }
         MenuItem {
             text: qsTr("Open beside")
-            onTriggered: backend.openBeside(choices.paper.path)
+            onTriggered: backend.tabs.openBeside(choices.paper.path)
         }
         MenuItem {
             text: qsTr("Edit the details")

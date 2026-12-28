@@ -28,7 +28,7 @@ Panel {
         changed = [];
         box.text = draft ? draft.text : stored.text;
         open();
-        backend.identifier.refresh();
+        backend.assistant.identifier.refresh();
         box.forceActiveFocus();
         box.cursorPosition = 0;
     }
@@ -162,7 +162,7 @@ Panel {
             wrapMode: Text.Wrap
             font.pixelSize: 12
             opacity: 0.75
-            text: panel.source === "" || !panel.dirty ? "" : panel.changed.length > 0 ? qsTr("From %1, not kept yet. Changed: %2.").arg(panel.source === "the model" ? backend.identifier.name : panel.source).arg(panel.changed.join(", ")) : qsTr("From %1, not kept yet.").arg(panel.source === "the model" ? backend.identifier.name : panel.source)
+            text: panel.source === "" || !panel.dirty ? "" : panel.changed.length > 0 ? qsTr("From %1, not kept yet. Changed: %2.").arg(panel.source === "the model" ? backend.assistant.identifier.name : panel.source).arg(panel.changed.join(", ")) : qsTr("From %1, not kept yet.").arg(panel.source === "the model" ? backend.assistant.identifier.name : panel.source)
         }
         Label {
             Layout.fillWidth: true
@@ -184,7 +184,7 @@ Panel {
             Btn {
                 visible: backend.settings.aiEnabled
                 enabled: !panel.citations.working
-                text: qsTr("Ask %1").arg(backend.identifier.name)
+                text: qsTr("Ask %1").arg(backend.assistant.identifier.name)
                 tip: qsTr("Sends the entry and the text of the first pages, and suggests a better entry")
                 onClicked: panel.citations.improve(panel.path, box.text)
             }

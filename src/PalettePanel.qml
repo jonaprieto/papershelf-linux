@@ -30,10 +30,10 @@ Panel {
     function refresh() {
         look();
         const text = field.text.trim();
-        const inReader = backend.current !== null;
+        const inReader = backend.tabs.current !== null;
         const out = [];
         if (text.startsWith(":")) {
-            const page = inReader ? backend.current.pageForLabel(text.substring(1)) : -1;
+            const page = inReader ? backend.tabs.current.pageForLabel(text.substring(1)) : -1;
             if (page >= 0)
                 out.push({
                     kind: "page",
@@ -101,16 +101,16 @@ Panel {
             return;
         close();
         if (entry.kind === "paper")
-            backend.open(entry.path);
+            backend.tabs.open(entry.path);
         else if (entry.kind === "passage")
-            backend.open(entry.path, entry.page, entry.words);
+            backend.tabs.open(entry.path, entry.page, entry.words);
         else if (entry.kind === "tag")
             win.showTag(entry.name);
         else if (entry.kind === "page")
             win.reader.goToPage(entry.page, true);
         else if (entry.kind === "find") {
             win.rails.contentsRail.find();
-            backend.current.find(entry.words);
+            backend.tabs.current.find(entry.words);
         } else
             Qt.callLater(() => win.run(entry.id));
     }
@@ -142,7 +142,7 @@ Panel {
             Layout.fillWidth: true
             implicitHeight: 40
             font.pixelSize: 15
-            hint: backend.current !== null ? qsTr("Papers and commands.  : page   / find   # tags   > commands only") : qsTr("Papers and commands.  # tags   > commands only")
+            hint: backend.tabs.current !== null ? qsTr("Papers and commands.  : page   / find   # tags   > commands only") : qsTr("Papers and commands.  # tags   > commands only")
             onTextEdited: {
                 list.currentIndex = 0;
                 panel.refresh();

@@ -7,10 +7,11 @@
 #include <functional>
 #include <memory>
 
-#include "backend.h"
 #include "document.h"
 #include "highlighters.h"
+#include "instance.h"
 #include "library.h"
+#include "places.h"
 #include "settings.h"
 
 // What every tool of the MCP server is made of: how one is described, what it
@@ -41,9 +42,9 @@ struct Context {
     const Places &places;
     const QString &client;
     const QJsonObject &arguments;
-    Library library{places.data + "/library.sqlite"};
-    Settings settings{places.config + "/settings.json"};
-    Highlighters highlighters{places.config + "/highlight-profile.json"};
+    Library library{places.library()};
+    Settings settings{places.settings()};
+    Highlighters highlighters{places.highlighters()};
 
     QString text(const char *key) const { return arguments[QLatin1String(key)].toString().trimmed(); }
     QString need(const char *key) const {
@@ -65,7 +66,7 @@ struct Context {
             throw ToolError{QStringLiteral("page %1 is past the end: the document has %2 pages").arg(page).arg(pages)};
         return page;
     }
-    void tellWindow(bool files = false) const { Backend::tell(places.instance(), {{"refresh", true}, {"files", files}}); }
+    void tellWindow(bool files = false) const { Instance::tell(places.instance(), {{"refresh", true}, {"files", files}}); }
 };
 
 struct Tool {

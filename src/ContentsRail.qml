@@ -190,7 +190,7 @@ Rectangle {
             visible: rail.mode === "bookmarks"
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            model: backend.bookmarks
+            model: backend.bookmarks.all
             delegate: Item {
                 id: mark
                 required property var modelData
@@ -231,7 +231,7 @@ Rectangle {
                         }
                         onAccepted: {
                             mark.editing = false;
-                            backend.renameBookmark(mark.modelData.id, text);
+                            backend.bookmarks.rename(mark.modelData.id, text);
                         }
                         Keys.onEscapePressed: mark.editing = false
                     }
@@ -247,7 +247,7 @@ Rectangle {
                         implicitHeight: 24
                         visible: markHover.hovered
                         tip: qsTr("Remove the bookmark")
-                        onClicked: backend.removeBookmark(mark.modelData.id)
+                        onClicked: backend.bookmarks.remove(mark.modelData.id)
                     }
                 }
             }

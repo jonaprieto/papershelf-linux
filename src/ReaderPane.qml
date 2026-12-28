@@ -8,9 +8,9 @@ Item {
     id: pane
     property bool presenting: false
     property string armed: ""
-    readonly property var docs: backend.panes
+    readonly property var docs: backend.tabs.panes
     readonly property bool split: docs.length > 1
-    readonly property PageView active: split && backend.pane === 1 ? secondView : firstView
+    readonly property PageView active: split && backend.tabs.pane === 1 ? secondView : firstView
     readonly property var doc: active.doc
     readonly property bool ready: doc !== null && doc.ready
     readonly property bool contents: backend.settings.contentsShown && !presenting
@@ -21,9 +21,9 @@ Item {
     readonly property var armedStyle: ready ? doc.styles.find(style => style.id === armed) : undefined
 
     function pick(doc) {
-        const index = backend.tabs.indexOf(doc);
-        if (index >= 0 && backend.currentIndex >= 0)
-            backend.currentIndex = index;
+        const index = backend.tabs.all.indexOf(doc);
+        if (index >= 0 && backend.tabs.currentIndex >= 0)
+            backend.tabs.currentIndex = index;
     }
     function paneAt(x) {
         return split && (x > secondView.x) !== win.rightToLeft ? 1 : 0;
@@ -200,9 +200,9 @@ Item {
                 }
                 IconBtn {
                     glyph: "bookmark"
-                    chosen: pane.ready && backend.bookmarks.some(mark => mark.page === pane.doc.page)
+                    chosen: pane.ready && backend.bookmarks.all.some(mark => mark.page === pane.doc.page)
                     tip: qsTr("Bookmark this page")
-                    onClicked: backend.toggleBookmark()
+                    onClicked: backend.bookmarks.toggle()
                 }
                 IconBtn {
                     glyph: "spark"
@@ -214,7 +214,7 @@ Item {
                     objectName: "split"
                     glyph: "split"
                     chosen: pane.split
-                    visible: backend.tabs.length > 1 && pane.width > 480
+                    visible: backend.tabs.all.length > 1 && pane.width > 480
                     tip: pane.split ? qsTr("Back to one pane, keeping every paper open") : qsTr("Read two papers side by side")
                     onClicked: win.run("toggleSplit")
                 }
@@ -282,7 +282,7 @@ Item {
                 width: !pane.split ? pane.room : pane.presenting ? (active ? pane.room : 0) : Math.round((pane.room - 1) * backend.settings.splitShare / 100)
                 visible: width > 0
                 doc: pane.docs[0]
-                active: !pane.split || backend.pane === 0
+                active: !pane.split || backend.tabs.pane === 0
                 framed: pane.split && !pane.presenting
                 presenting: pane.presenting && active
                 onPicked: pane.pick(doc)
@@ -299,7 +299,7 @@ Item {
                 width: !pane.split ? 0 : pane.presenting ? (active ? pane.room : 0) : pane.room - 1 - firstView.width
                 visible: width > 0
                 doc: pane.split ? pane.docs[1] : null
-                active: pane.split && backend.pane === 1
+                active: pane.split && backend.tabs.pane === 1
                 framed: pane.split && !pane.presenting
                 presenting: pane.presenting && active
                 onPicked: pane.pick(doc)

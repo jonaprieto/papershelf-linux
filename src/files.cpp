@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 
 #include <cerrno>
 #include <cstdio>
@@ -84,6 +85,17 @@ QString trash(const QString &path) {
     if (const QString notes = Notes::sidecarPath(path); Notes::isOurs(notes))
         QFile::moveToTrash(notes);
     return {};
+}
+
+QString canonical(const QString &path) {
+    const QString real = QFileInfo(path).canonicalFilePath();
+    return real.isEmpty() ? QFileInfo(path).absoluteFilePath() : real;
+}
+
+QString write(const QString &path, const QByteArray &bytes) {
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit() ? QString() : file.errorString();
 }
 
 } // namespace Files

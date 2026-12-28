@@ -59,7 +59,7 @@ Panel {
     width: Math.min(860, parent.width - 32)
     height: Math.min(640, parent.height - 32)
     padding: 0
-    onOpened: backend.agent.refresh()
+    onOpened: backend.assistant.agent.refresh()
 
     component Heading: Label {
         Layout.topMargin: 10
@@ -740,7 +740,7 @@ Panel {
                     }
                     Line {
                         text: qsTr("Agent")
-                        detail: backend.agent.problem !== "" ? backend.agent.problem : panel.settings.aiAgent === "default" ? qsTr("Omarchy's default agent now is %1.").arg(backend.agent.name) : ""
+                        detail: backend.assistant.agent.problem !== "" ? backend.assistant.agent.problem : panel.settings.aiAgent === "default" ? qsTr("Omarchy's default agent now is %1.").arg(backend.assistant.agent.name) : ""
                         Choice {
                             model: [
                                 {
@@ -769,7 +769,7 @@ Panel {
                         }
                     }
                     Repeater {
-                        model: backend.agent.accounts.filter(account => account.provider === backend.agent.kind)
+                        model: backend.assistant.agent.accounts.filter(account => account.provider === backend.assistant.agent.kind)
                         delegate: Label {
                             required property var modelData
                             Layout.fillWidth: true
@@ -857,7 +857,7 @@ Panel {
                         Layout.preferredHeight: Math.max(90, implicitHeight)
                         font.pixelSize: 12
                         text: panel.settings.aiInstructions
-                        hint: backend.agent.standardInstructions()
+                        hint: backend.assistant.agent.standardInstructions()
                         onEditingFinished: panel.settings.aiInstructions = text.trim()
                     }
                     Number {
@@ -880,7 +880,7 @@ Panel {
                         text: qsTr("PaperShelf tries these on every paper that asks for a password. They are kept in the system keyring, never in a file.")
                     }
                     Repeater {
-                        model: backend.passwords
+                        model: backend.keyring.passwords
                         delegate: Line {
                             id: secret
                             required property int index
@@ -895,7 +895,7 @@ Panel {
                                 glyph: "trash"
                                 size: 15
                                 tip: qsTr("Forget this password")
-                                onClicked: backend.removePassword(secret.index)
+                                onClicked: backend.keyring.remove(secret.index)
                             }
                         }
                     }
@@ -909,7 +909,7 @@ Panel {
                             echoMode: TextInput.Password
                             hint: qsTr("New password")
                             onAccepted: {
-                                backend.addPassword(text, true);
+                                backend.keyring.add(text, true);
                                 text = "";
                             }
                         }
@@ -918,7 +918,7 @@ Panel {
                             enabled: fresh.text !== ""
                             text: qsTr("Add")
                             onClicked: {
-                                backend.addPassword(fresh.text, true);
+                                backend.keyring.add(fresh.text, true);
                                 fresh.text = "";
                             }
                         }

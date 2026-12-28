@@ -612,7 +612,7 @@ Rectangle {
             Layout.margins: 6
             Layout.leftMargin: 10
             spacing: 0
-            visible: rail.ready && (rail.doc.marks.length > 0 || backend.notesFile !== "")
+            visible: rail.ready && (rail.doc.marks.length > 0 || backend.notes.file !== "")
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 2
@@ -634,13 +634,13 @@ Rectangle {
                         }
                         MenuItem {
                             text: qsTr("Open the notes file")
-                            enabled: backend.notesFile !== ""
-                            onTriggered: backend.openNotesFile()
+                            enabled: backend.notes.file !== ""
+                            onTriggered: backend.notes.openFile()
                         }
                         MenuItem {
                             text: qsTr("Show the notes file in the file manager")
-                            enabled: backend.notesFile !== ""
-                            onTriggered: backend.showInFiles(backend.notesFile)
+                            enabled: backend.notes.file !== ""
+                            onTriggered: backend.showInFiles(backend.notes.file)
                         }
                     }
                 }
@@ -666,7 +666,7 @@ Rectangle {
                 Layout.preferredHeight: 34
                 Layout.leftMargin: 4
                 spacing: 7
-                readonly property string how: backend.notesState
+                readonly property string how: backend.notes.state
                 Glyph {
                     Layout.preferredWidth: 15
                     Layout.preferredHeight: 15
@@ -695,7 +695,7 @@ Rectangle {
                     implicitHeight: 28
                     text: parent.how === "off" ? qsTr("Turn on") : qsTr("Sync")
                     tip: qsTr("Write the marks and notes to a Markdown file beside the PDF")
-                    onClicked: backend.syncNotes()
+                    onClicked: backend.notes.sync()
                 }
             }
         }

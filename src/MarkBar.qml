@@ -133,9 +133,9 @@ Rectangle {
         }
         BarBtn {
             glyph: "bookmark"
-            chosen: bar.doc !== null && backend.bookmarks.some(mark => mark.page === bar.doc.page)
+            chosen: bar.doc !== null && backend.bookmarks.all.some(mark => mark.page === bar.doc.page)
             tip: chosen ? qsTr("Remove the bookmark") : qsTr("Bookmark this page")
-            onClicked: backend.toggleBookmark()
+            onClicked: backend.bookmarks.toggle()
         }
         BarBtn {
             glyph: "copy"

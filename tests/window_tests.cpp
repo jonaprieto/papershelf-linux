@@ -114,18 +114,20 @@ struct App {
         QTest::mouseClick(window, Qt::LeftButton, {}, last);
     }
     bool open(const QString &name) const {
-        backend->open(shelf(name));
-        return QTest::qWaitFor([&] { return backend->current() && backend->current()->ready(); });
+        backend->tabs()->open(shelf(name));
+        return QTest::qWaitFor([&] { return backend->tabs()->current() && backend->tabs()->current()->ready(); });
     }
-    QString reading() const { return backend->current() ? QFileInfo(backend->current()->path()).completeBaseName() : QString(); }
+    QString reading() const {
+        return backend->tabs()->current() ? QFileInfo(backend->tabs()->current()->path()).completeBaseName() : QString();
+    }
     QPoint onPage(int page, QPointF at) const {
-        auto *flick = item(this->at(backend->pane() == 1 ? "view1" : "view0"), "pages");
+        auto *flick = item(this->at(backend->tabs()->pane() == 1 ? "view1" : "view0"), "pages");
         auto *pane = flick->parentItem();
         while (pane && !pane->property("ratio").isValid())
             pane = pane->parentItem();
         const double ratio = pane->property("ratio").toDouble();
         const double gap = pane->property("gap").toDouble();
-        auto *document = backend->current();
+        auto *document = backend->tabs()->current();
         const double left = (flick->property("contentWidth").toDouble() - document->pageSize(page).width() * ratio) / 2;
         const QPointF inside(left + at.x() * ratio - flick->property("contentX").toDouble(),
                              document->pageTop(page, ratio, gap) + at.y() * ratio - flick->property("contentY").toDouble());
@@ -133,10 +135,10 @@ struct App {
     }
     bool drag(const QString &words, int page = 0) const {
         PdfFile file;
-        file.open(backend->current()->path());
+        file.open(backend->tabs()->current()->path());
         const PageText text = file.text(page);
         const auto found = text.find(words);
-        if (found.isEmpty() || !QTest::qWaitFor([&] { return !backend->current()->textOf(page).isEmpty(); }))
+        if (found.isEmpty() || !QTest::qWaitFor([&] { return !backend->tabs()->current()->textOf(page).isEmpty(); }))
             return false;
         const QRectF first = text.boxes[found[0].first];
         const QRectF last = text.boxes[found[0].second];
@@ -146,7 +148,7 @@ struct App {
         QTest::mouseMove(window, (from + to) / 2);
         QTest::mouseMove(window, to);
         QTest::mouseRelease(window, Qt::LeftButton, {}, to);
-        return backend->current()->selectedText() == words;
+        return backend->tabs()->current()->selectedText() == words;
     }
     QList<Mark> saved(const QString &name) const {
         PdfFile file;
@@ -188,11 +190,11 @@ private slots:
         app.type("zebra");
         QTRY_COMPARE(app.backend->shelf()->count(), 1);
         app.press(Qt::Key_Return);
-        QTRY_VERIFY(app.backend->current() && app.backend->current()->ready());
-        QCOMPARE(app.backend->current()->path(), app.shelf("sets.pdf"));
-        QTRY_COMPARE(app.backend->current()->page(), 1);
+        QTRY_VERIFY(app.backend->tabs()->current() && app.backend->tabs()->current()->ready());
+        QCOMPARE(app.backend->tabs()->current()->path(), app.shelf("sets.pdf"));
+        QTRY_COMPARE(app.backend->tabs()->current()->page(), 1);
         app.press(Qt::Key_Escape);
-        QTRY_COMPARE(app.backend->currentIndex(), -1);
+        QTRY_COMPARE(app.backend->tabs()->currentIndex(), -1);
         QCOMPARE(app.warnings, QStringList());
     }
 
@@ -205,22 +207,22 @@ private slots:
         QTRY_VERIFY(app.at("markBar")->isVisible());
         app.press('2');
         QTRY_COMPARE(app.saved("logic/order.pdf").size(), 1);
-        QTRY_COMPARE(app.backend->current()->marks().size(), 1);
+        QTRY_COMPARE(app.backend->tabs()->current()->marks().size(), 1);
         QCOMPARE(app.saved("logic/order.pdf")[0].colour.name().toUpper(),
-                 app.backend->current()->styles()[1].toMap()["colour"].value<QColor>().name().toUpper());
+                 app.backend->tabs()->current()->styles()[1].toMap()["colour"].value<QColor>().name().toUpper());
 
         app.press('n');
         QTRY_VERIFY(app.at("noteBox") && app.at("noteBox")->hasActiveFocus());
         app.type("Why 3 here?");
-        QCOMPARE(app.backend->current()->marks().size(), 1);
+        QCOMPARE(app.backend->tabs()->current()->marks().size(), 1);
         app.press(Qt::Key_Return, Qt::ControlModifier);
         QTRY_COMPARE(app.saved("logic/order.pdf")[0].note, "Why 3 here?");
         QTRY_VERIFY(!app.at("noteBox"));
 
         app.press('4');
         QTRY_COMPARE(app.saved("logic/order.pdf")[0].colour.name().toUpper(),
-                     app.backend->current()->styles()[3].toMap()["colour"].value<QColor>().name().toUpper());
-        QTRY_VERIFY(!app.backend->current()->saving());
+                     app.backend->tabs()->current()->styles()[3].toMap()["colour"].value<QColor>().name().toUpper());
+        QTRY_VERIFY(!app.backend->tabs()->current()->saving());
         app.press(Qt::Key_Z, Qt::ControlModifier);
         app.press(Qt::Key_Z, Qt::ControlModifier);
         app.press(Qt::Key_Z, Qt::ControlModifier);
@@ -254,7 +256,7 @@ private slots:
         QTRY_COMPARE(app.saved("sets.pdf").size(), 1);
         app.press(Qt::Key_Escape);
         app.press(Qt::Key_Escape);
-        QVERIFY(app.backend->current());
+        QVERIFY(app.backend->tabs()->current());
         QCOMPARE(app.warnings, QStringList());
     }
 
@@ -271,7 +273,7 @@ private slots:
         app.press(Qt::Key_A, Qt::ControlModifier);
         app.type("Key claim");
         app.press(Qt::Key_Return);
-        QTRY_COMPARE(app.backend->current()->styles()[0].toMap()["meaning"].toString(), "Key claim");
+        QTRY_COMPARE(app.backend->tabs()->current()->styles()[0].toMap()["meaning"].toString(), "Key claim");
         app.click("addStyle");
         QTRY_COMPARE(app.backend->highlighters()->styles().size(), 6);
         app.press(Qt::Key_Escape);
@@ -287,7 +289,7 @@ private slots:
         app.press(Qt::Key_A, Qt::ControlModifier);
         app.type("Axiom");
         app.press(Qt::Key_Return);
-        QTRY_COMPARE(app.backend->current()->styles()[0].toMap()["meaning"].toString(), "Axiom");
+        QTRY_COMPARE(app.backend->tabs()->current()->styles()[0].toMap()["meaning"].toString(), "Axiom");
         QCOMPARE(app.backend->highlighters()->styles()[0].toMap()["meaning"].toString(), "Key claim");
         QCOMPARE(app.warnings, QStringList());
     }
@@ -311,7 +313,7 @@ private slots:
             }
             app.press(Qt::Key_Escape);
             QTRY_VERIFY2(!app.popup(name)->property("visible").toBool(), qPrintable(name));
-            QVERIFY(app.backend->current());
+            QVERIFY(app.backend->tabs()->current());
         }
         QCOMPARE(app.warnings, QStringList());
     }
@@ -340,7 +342,7 @@ private slots:
         app.papers();
         app.start();
         QVERIFY(app.open("logic/order.pdf"));
-        auto *document = app.backend->current();
+        auto *document = app.backend->tabs()->current();
         app.press(Qt::Key_End);
         QTRY_COMPARE(document->page(), 3);
         app.press(Qt::Key_Home);
@@ -352,7 +354,7 @@ private slots:
         QTRY_COMPARE(document->page(), 1);
         app.press(Qt::Key_Escape);
         QVERIFY(app.at("pages")->hasActiveFocus());
-        QVERIFY(app.backend->current());
+        QVERIFY(app.backend->tabs()->current());
 
         for (int i = 0; i < 4; ++i)
             app.press(Qt::Key_Plus, Qt::ControlModifier);
@@ -362,11 +364,11 @@ private slots:
         QVERIFY(app.open("types.pdf"));
         QTRY_VERIFY(app.at("pages")->property("contentY").toDouble() < y);
         app.press(Qt::Key_Tab, Qt::ControlModifier);
-        QTRY_COMPARE(app.backend->current(), document);
+        QTRY_COMPARE(app.backend->tabs()->current(), document);
         QTRY_COMPARE(app.at("pages")->property("contentY").toDouble(), y);
 
         app.press(Qt::Key_D, Qt::ControlModifier);
-        QTRY_COMPARE(app.backend->bookmarks().size(), 1);
+        QTRY_COMPARE(app.backend->bookmarks()->all().size(), 1);
         QMetaObject::invokeMethod(app.window, "run", Q_ARG(QVariant, "presentation"));
         QTRY_VERIFY(app.window->property("presenting").toBool());
         QTRY_COMPARE(document->page(), 1);
@@ -422,8 +424,10 @@ private slots:
         auto *swatch = app.at("swatch2");
         QTest::mouseMove(app.window, swatch->mapToScene({15, 16}).toPoint());
         QTRY_VERIFY_WITH_TIMEOUT(app.at("markHint")->isVisible(), 200);
-        QVERIFY(
-            app.at("markHint")->property("text").toString().contains(app.backend->current()->styles()[2].toMap()["meaning"].toString()));
+        QVERIFY(app.at("markHint")
+                    ->property("text")
+                    .toString()
+                    .contains(app.backend->tabs()->current()->styles()[2].toMap()["meaning"].toString()));
         QVERIFY(app.at("markHint")->mapToScene({}).y() > app.at("markBar")->mapToScene({}).y() + app.at("markBar")->height());
         QTest::mouseMove(app.window, {5, 300});
         QTRY_VERIFY(!app.at("markHint")->isVisible());
@@ -459,7 +463,7 @@ private slots:
         app.start();
         app.backend->settings()->set("notesShown", true);
         QVERIFY(app.open("long.pdf"));
-        auto *document = app.backend->current();
+        auto *document = app.backend->tabs()->current();
         QList<MarkEdit> edits;
         {
             PdfFile file;
@@ -520,21 +524,21 @@ private slots:
         app.press('1');
         const QString notes = app.shelf("logic/order-notes.md");
         QTRY_VERIFY(QFile::exists(notes));
-        QTRY_COMPARE(app.backend->notesState(), "synced");
+        QTRY_COMPARE(app.backend->notes()->state(), "synced");
         QVERIFY(QFile::remove(notes));
-        app.backend->checkNotes();
-        QCOMPARE(app.backend->notesState(), "stale");
+        app.backend->notes()->check();
+        QCOMPARE(app.backend->notes()->state(), "stale");
         app.click("syncNotes");
         QTRY_VERIFY(QFile::exists(notes));
-        QCOMPARE(app.backend->notesState(), "synced");
+        QCOMPARE(app.backend->notes()->state(), "synced");
         app.backend->settings()->set("syncNotesSidecar", false);
-        QCOMPARE(app.backend->notesState(), "off");
+        QCOMPARE(app.backend->notes()->state(), "off");
         app.click("syncNotes");
-        QTRY_COMPARE(app.backend->notesState(), "synced");
+        QTRY_COMPARE(app.backend->notes()->state(), "synced");
         QVERIFY(QFile::remove(notes));
         write(notes, "My own words\n");
-        app.backend->checkNotes();
-        QCOMPARE(app.backend->notesState(), "foreign");
+        app.backend->notes()->check();
+        QCOMPARE(app.backend->notes()->state(), "foreign");
         app.click("exportNotes");
         QTRY_VERIFY(app.popup("exportMenu")->property("opened").toBool());
         QCOMPARE(app.warnings, QStringList());
@@ -552,20 +556,20 @@ private slots:
         QTRY_VERIFY(app.at("passage0") && app.at("passage0")->isVisible());
         QVERIFY(app.at("passage0")->property("text").toString().contains("speaks"));
         app.press(Qt::Key_Return);
-        QTRY_VERIFY(app.backend->current() && app.backend->current()->ready());
-        QTRY_COMPARE(app.backend->current()->page(), 1);
-        QTRY_COMPARE(app.backend->current()->findText(), "speaks of");
-        QTRY_COMPARE(app.backend->current()->hits().size(), 1);
+        QTRY_VERIFY(app.backend->tabs()->current() && app.backend->tabs()->current()->ready());
+        QTRY_COMPARE(app.backend->tabs()->current()->page(), 1);
+        QTRY_COMPARE(app.backend->tabs()->current()->findText(), "speaks of");
+        QTRY_COMPARE(app.backend->tabs()->current()->hits().size(), 1);
         app.press(Qt::Key_Escape);
-        QTRY_COMPARE(app.backend->currentIndex(), -1);
+        QTRY_COMPARE(app.backend->tabs()->currentIndex(), -1);
 
         app.press(Qt::Key_K, Qt::ControlModifier);
         QTRY_VERIFY(app.shown("palette"));
         app.type("zebra");
         QTRY_VERIFY(app.at("paletteList")->property("count").toInt() > 0);
         app.press(Qt::Key_Return);
-        QTRY_VERIFY(app.backend->current() && app.backend->current()->path() == app.shelf("sets.pdf"));
-        QTRY_COMPARE(app.backend->current()->page(), 1);
+        QTRY_VERIFY(app.backend->tabs()->current() && app.backend->tabs()->current()->path() == app.shelf("sets.pdf"));
+        QTRY_COMPARE(app.backend->tabs()->current()->page(), 1);
         QCOMPARE(app.warnings, QStringList());
     }
 
@@ -625,21 +629,21 @@ private slots:
         const auto right = [&] { return app.at("view1"); };
         const auto names = [&] {
             QStringList out;
-            for (QObject *tab : backend->tabs())
+            for (QObject *tab : backend->tabs()->all())
                 out.append(QFileInfo(qobject_cast<Document *>(tab)->path()).completeBaseName());
             return out;
         };
         const auto on = [&](QQuickItem *view) { return item(view, "pages"); };
         QTRY_VERIFY(on(left())->hasActiveFocus());
         app.press(Qt::Key_Backslash, Qt::ControlModifier);
-        QCOMPARE(backend->split(), 0);
+        QCOMPARE(backend->tabs()->split(), 0);
         QTRY_VERIFY(app.at("toast")->property("text").toString().contains("second paper"));
 
         QVERIFY(app.open("sets.pdf"));
         QVERIFY(app.open("types.pdf"));
         const double whole = left()->width();
         app.press(Qt::Key_Backslash, Qt::ControlModifier);
-        QCOMPARE(backend->split(), 2);
+        QCOMPARE(backend->tabs()->split(), 2);
         QCOMPARE(names(), (QStringList{"order", "types", "sets"}));
         QCOMPARE(app.reading(), "types");
         QTRY_VERIFY(right()->isVisible() && right()->property("ready").toBool() && left()->property("ready").toBool());
@@ -666,13 +670,13 @@ private slots:
         QTRY_VERIFY(on(left())->property("contentY").toDouble() > 100);
         QCOMPARE(on(right())->property("contentY").toDouble(), 0);
 
-        backend->openBeside(app.shelf("logic/order.pdf"));
+        backend->tabs()->openBeside(app.shelf("logic/order.pdf"));
         QCOMPARE(names(), (QStringList{"types", "sets", "order"}));
-        QCOMPARE(backend->pane(), 1);
+        QCOMPARE(backend->tabs()->pane(), 1);
         QCOMPARE(app.reading(), "order");
         QTRY_VERIFY(on(right())->property("contentY").toDouble() > 100);
-        backend->closeTab(0);
-        QCOMPARE(backend->split(), 0);
+        backend->tabs()->close(0);
+        QCOMPARE(backend->tabs()->split(), 0);
         QCOMPARE(names(), (QStringList{"sets", "order"}));
         QCOMPARE(app.reading(), "order");
         QTRY_VERIFY(!right()->isVisible());
@@ -689,11 +693,11 @@ private slots:
         QTRY_COMPARE(app.backend->shelf()->count(), 3);
         QVERIFY(app.open("sets.pdf"));
         app.press(Qt::Key_Escape);
-        QTRY_COMPARE(app.backend->currentIndex(), -1);
+        QTRY_COMPARE(app.backend->tabs()->currentIndex(), -1);
         QTRY_VERIFY(app.at("grid")->hasActiveFocus());
         app.press(Qt::Key_Return, Qt::ShiftModifier);
-        QCOMPARE(app.backend->split(), 1);
-        QCOMPARE(app.backend->pane(), 1);
+        QCOMPARE(app.backend->tabs()->split(), 1);
+        QCOMPARE(app.backend->tabs()->pane(), 1);
         QCOMPARE(app.reading(), "order");
         app.backend->settings()->set("splitShare", 30);
         QTRY_VERIFY(app.at("view0")->width() < app.at("view1")->width() / 2);
@@ -705,31 +709,31 @@ private slots:
             app.start();
         };
         again();
-        QCOMPARE(app.backend->split(), 1);
-        QCOMPARE(app.backend->pane(), 1);
+        QCOMPARE(app.backend->tabs()->split(), 1);
+        QCOMPARE(app.backend->tabs()->pane(), 1);
         QCOMPARE(app.reading(), "order");
         QTRY_VERIFY(app.at("view0")->property("ready").toBool() && app.at("view1")->property("ready").toBool());
 
         app.press(Qt::Key_Escape);
-        QTRY_COMPARE(app.backend->currentIndex(), -1);
+        QTRY_COMPARE(app.backend->tabs()->currentIndex(), -1);
         again();
-        QCOMPARE(app.backend->split(), 1);
-        QVERIFY(!app.backend->current());
+        QCOMPARE(app.backend->tabs()->split(), 1);
+        QVERIFY(!app.backend->tabs()->current());
         QTRY_COMPARE(app.backend->shelf()->count(), 3);
         QTRY_VERIFY(app.at("grid")->hasActiveFocus());
         app.press(Qt::Key_Return);
-        QCOMPARE(app.backend->split(), 0);
-        QCOMPARE(app.backend->tabs().size(), 2);
-        QVERIFY(app.backend->current());
+        QCOMPARE(app.backend->tabs()->split(), 0);
+        QCOMPARE(app.backend->tabs()->all().size(), 2);
+        QVERIFY(app.backend->tabs()->current());
 
-        app.backend->toggleSplit();
+        app.backend->tabs()->toggleSplit();
         app.press(Qt::Key_F5);
         QVERIFY(app.window->property("presenting").toBool());
         QTRY_VERIFY(app.at("view0")->isVisible() && !app.at("view1")->isVisible());
         app.press(Qt::Key_Escape);
         QTRY_VERIFY(app.at("view0")->isVisible() && app.at("view1")->isVisible());
-        app.backend->closeAllTabs();
-        QCOMPARE(app.backend->split(), 0);
+        app.backend->tabs()->closeAll();
+        QCOMPARE(app.backend->tabs()->split(), 0);
         QTRY_VERIFY(!app.at("view1")->isVisible());
         QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
     }
@@ -782,7 +786,7 @@ private slots:
         app.press(Qt::Key_Escape);
         QTRY_VERIFY(!app.popup("citationPanel")->property("visible").toBool());
 
-        app.backend->setCurrentIndex(-1);
+        app.backend->tabs()->setCurrentIndex(-1);
         app.press(Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
         QTRY_VERIFY(app.shown("bibliographyPanel"));
         QCOMPARE(app.popup("bibliography")->property("count").toInt(), 3);
@@ -815,7 +819,7 @@ private slots:
         QVERIFY(app.drag("have elements"));
         app.press('1');
         QTRY_VERIFY(QFile::exists(app.shelf("sets-notes.md")));
-        app.backend->setCurrentIndex(-1);
+        app.backend->tabs()->setCurrentIndex(-1);
 
         app.press(Qt::Key_F2, Qt::ControlModifier);
         QTRY_VERIFY(app.shown("renamePanel"));
@@ -841,12 +845,12 @@ private slots:
         QVERIFY(QFile::exists(app.shelf("h-naive-sets-notes.md")));
         QVERIFY(QFile::exists(app.shelf("types.pdf")));
 
-        app.backend->setCurrentIndex(0);
-        QCOMPARE(app.backend->current()->path(), app.shelf("h-naive-sets.pdf"));
-        QCOMPARE(app.backend->current()->marks().size(), 1);
-        app.backend->current()->undo();
+        app.backend->tabs()->setCurrentIndex(0);
+        QCOMPARE(app.backend->tabs()->current()->path(), app.shelf("h-naive-sets.pdf"));
+        QCOMPARE(app.backend->tabs()->current()->marks().size(), 1);
+        app.backend->tabs()->current()->undo();
         QTRY_COMPARE(app.saved("h-naive-sets.pdf").size(), 0);
-        app.backend->setCurrentIndex(-1);
+        app.backend->tabs()->setCurrentIndex(-1);
 
         app.press(Qt::Key_Z, Qt::ControlModifier);
         QTRY_VERIFY(app.shown("confirm"));
@@ -882,13 +886,13 @@ private slots:
             QList<Move> done;
             QCOMPARE(library.moveFiles({{app.shelf("sets.pdf"), app.shelf("naive-sets.pdf")}}, &done), QStringList());
         }
-        Backend::tell(places.instance(), {{"refresh", true}, {"files", true}});
-        auto *document = qobject_cast<Document *>(app.backend->tabs().first());
+        Instance::tell(places.instance(), {{"refresh", true}, {"files", true}});
+        auto *document = qobject_cast<Document *>(app.backend->tabs()->all().first());
         QTRY_COMPARE(document->path(), app.shelf("naive-sets.pdf"));
         QTRY_COMPARE(app.backend->shelf()->details(app.shelf("naive-sets.pdf"))["tags"].toStringList(), QStringList{"logic"});
         QCOMPARE(app.backend->shelf()->count(), 3);
-        QCOMPARE(app.backend->tabs().size(), 1);
-        app.backend->setCurrentIndex(-1);
+        QCOMPARE(app.backend->tabs()->all().size(), 1);
+        app.backend->tabs()->setCurrentIndex(-1);
         app.press(Qt::Key_Z, Qt::ControlModifier);
         QTRY_VERIFY(app.shown("confirm"));
         app.click("confirmYes");
@@ -912,7 +916,7 @@ private slots:
         QTRY_COMPARE(app.backend->stage(), "");
         app.backend->changeTags(app.shelf("logic/sets.pdf"), {"thesis"}, {});
         QVERIFY(app.open("logic/sets.pdf"));
-        app.backend->setCurrentIndex(-1);
+        app.backend->tabs()->setCurrentIndex(-1);
         said.clear();
 
         app.press(Qt::Key_D, Qt::ControlModifier);
@@ -931,7 +935,7 @@ private slots:
         QVERIFY(QFile::exists(app.dir.filePath("home/Trash/files/sets.pdf")));
         QTRY_COMPARE(said.size(), 1);
         QCOMPARE(said[0][0].toString(), "1 paper is in the trash.");
-        QCOMPARE(app.backend->tabs().size(), 0);
+        QCOMPARE(app.backend->tabs()->all().size(), 0);
         QCOMPARE(app.backend->shelf()->count(), 4);
         QCOMPARE(app.backend->shelf()->details(app.shelf("sets.pdf"))["tags"].toStringList(), QStringList{"thesis"});
         QTRY_COMPARE(duplicates->count(), 1);
@@ -969,19 +973,19 @@ private slots:
         QVERIFY(app.open("sets.pdf"));
         QVERIFY(app.drag("have elements"));
         app.press('1');
-        QTRY_COMPARE(app.backend->current()->marks().size(), 1);
-        QTRY_VERIFY(!app.backend->current()->selectedMark().isEmpty());
+        QTRY_COMPARE(app.backend->tabs()->current()->marks().size(), 1);
+        QTRY_VERIFY(!app.backend->tabs()->current()->selectedMark().isEmpty());
         app.press('a');
         QTRY_VERIFY(app.shown("ask"));
-        QTRY_COMPARE(app.backend->agent()->name(), "Claude");
+        QTRY_COMPARE(app.backend->assistant()->agent()->name(), "Claude");
         QTest::qWait(200);
         QVERIFY(!QFile::exists(app.dir.filePath("bin/asked")));
         app.press(Qt::Key_Return);
-        QTRY_COMPARE(app.backend->agent()->answer(), "It lists elements.");
-        QTRY_VERIFY(!app.backend->agent()->running());
-        app.backend->keepAnswer();
+        QTRY_COMPARE(app.backend->assistant()->agent()->answer(), "It lists elements.");
+        QTRY_VERIFY(!app.backend->assistant()->agent()->running());
+        app.backend->assistant()->keepAnswer();
         QTRY_VERIFY(app.saved("sets.pdf")[0].note.contains("It lists elements."));
-        QTRY_COMPARE(app.backend->current()->marks()[0].toMap()["replies"].toList().size(), 1);
+        QTRY_COMPARE(app.backend->tabs()->current()->marks()[0].toMap()["replies"].toList().size(), 1);
         QCOMPARE(app.warnings, QStringList());
     }
 

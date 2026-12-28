@@ -5,16 +5,16 @@ import QtQuick.Layouts
 Panel {
     id: panel
     property string path: ""
-    readonly property bool asking: backend.identifier.running
+    readonly property bool asking: backend.assistant.identifier.running
 
     function edit(where) {
         path = where;
         const paper = backend.shelf.details(where);
-        titleField.text = paper.title || (backend.current && backend.current.path === where ? backend.current.title : "");
+        titleField.text = paper.title || (backend.tabs.current && backend.tabs.current.path === where ? backend.tabs.current.title : "");
         authorField.text = paper.author || "";
         yearField.text = paper.year > 0 ? paper.year : "";
         open();
-        backend.identifier.refresh();
+        backend.assistant.identifier.refresh();
         titleField.forceActiveFocus();
         titleField.selectAll();
     }
@@ -25,10 +25,10 @@ Panel {
 
     anchors.centerIn: Overlay.overlay
     width: Math.min(540, parent.width - 40)
-    onClosed: backend.identifier.stop()
+    onClosed: backend.assistant.identifier.stop()
 
     Connections {
-        target: backend
+        target: backend.assistant
         function onIdentified(path, found) {
             if (path !== panel.path || !panel.opened || found.title === undefined)
                 return;
@@ -93,9 +93,9 @@ Panel {
             Layout.fillWidth: true
             Btn {
                 visible: backend.settings.aiEnabled && !panel.asking
-                text: qsTr("Ask %1").arg(backend.identifier.name)
+                text: qsTr("Ask %1").arg(backend.assistant.identifier.name)
                 tip: qsTr("Sends the text of the first pages and suggests the details")
-                onClicked: backend.identify(panel.path)
+                onClicked: backend.assistant.identify(panel.path)
             }
             BusyIndicator {
                 visible: panel.asking

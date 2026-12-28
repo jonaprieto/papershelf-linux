@@ -224,7 +224,7 @@ Item {
         }
     }
     Connections {
-        target: backend
+        target: backend.tabs
         function onPanesChanging() {
             pane.keepPlace();
         }
@@ -626,7 +626,7 @@ Item {
             }
             MenuItem {
                 text: qsTr("Bookmark this page")
-                onTriggered: backend.toggleBookmark()
+                onTriggered: backend.bookmarks.toggle()
             }
             MenuItem {
                 text: qsTr("Show in the file manager")
@@ -677,7 +677,7 @@ Item {
                     pane.picked()
                 hint: qsTr("Password")
                 onAccepted: {
-                    backend.addPassword(text, keep.checked);
+                    backend.keyring.add(text, keep.checked);
                     text = "";
                 }
             }

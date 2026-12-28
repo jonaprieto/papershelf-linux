@@ -10,7 +10,7 @@ ApplicationWindow {
     minimumWidth: 560
     minimumHeight: 420
     visible: true
-    title: backend.current ? backend.current.title + " - PaperShelf" : "PaperShelf"
+    title: backend.tabs.current ? backend.tabs.current.title + " - PaperShelf" : "PaperShelf"
     color: theme.background
 
     Material.theme: theme.light ? Material.Light : Material.Dark
@@ -20,14 +20,14 @@ ApplicationWindow {
 
     readonly property var app: Qt.application
     readonly property var focused: activeFocusItem
-    readonly property var mainView: backend.current ? reader : library
+    readonly property var mainView: backend.tabs.current ? reader : library
     readonly property bool rightToLeft: app.layoutDirection === Qt.RightToLeft
-    readonly property bool reading: backend.current !== null
+    readonly property bool reading: backend.tabs.current !== null
     readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || citationPanel.visible || bibliography.visible || renamePanel.visible || duplicatesPanel.visible || meanings.visible || question.visible
     readonly property bool typing: focused !== null && focused.cursorPosition !== undefined && focused.readOnly !== true
     readonly property PageView reader: readerPane.active
     readonly property alias rails: readerPane
-    readonly property QtObject paper: backend.current
+    readonly property QtObject paper: backend.tabs.current
     readonly property color pageColour: ({
             "sepia": "#faedd1",
             "tint": "#6b665c",
@@ -66,7 +66,7 @@ ApplicationWindow {
             citationPanel.edit(path);
     }
     function showTag(name) {
-        backend.currentIndex = -1;
+        backend.tabs.currentIndex = -1;
         backend.shelf.query = "tag:\"" + name + "\"";
         library.focusList();
     }
@@ -109,7 +109,7 @@ ApplicationWindow {
         reader.focusPages();
     }
     function stepOut() {
-        const doc = backend.current;
+        const doc = backend.tabs.current;
         if (presenting)
             present(false);
         else if (doc && doc.hasSelection)
@@ -119,7 +119,7 @@ ApplicationWindow {
         else if (rails.armed !== "" && doc)
             rails.armed = "";
         else if (doc)
-            backend.currentIndex = -1;
+            backend.tabs.currentIndex = -1;
         else if (backend.shelf.query !== "")
             backend.shelf.query = "";
         else
@@ -127,7 +127,7 @@ ApplicationWindow {
     }
 
     function run(id) {
-        const doc = backend.current;
+        const doc = backend.tabs.current;
         const ready = doc !== null && doc.ready;
         const settings = backend.settings;
         const path = doc ? doc.path : library.selectedPath;
@@ -140,17 +140,17 @@ ApplicationWindow {
             finder.show("");
             break;
         case "focusSearch":
-            backend.currentIndex = -1;
+            backend.tabs.currentIndex = -1;
             library.focusSearch();
             break;
         case "showLibrary":
-            backend.currentIndex = -1;
+            backend.tabs.currentIndex = -1;
             break;
         case "nextTab":
-            backend.stepTab(1);
+            backend.tabs.step(1);
             break;
         case "previousTab":
-            backend.stepTab(-1);
+            backend.tabs.step(-1);
             break;
         case "back":
             if (ready)
@@ -257,7 +257,7 @@ ApplicationWindow {
             reader.fit("actual");
             break;
         case "toggleBookmark":
-            backend.toggleBookmark();
+            backend.bookmarks.toggle();
             break;
         case "showBookmarks":
             settings.contentsMode = "bookmarks";
@@ -272,20 +272,20 @@ ApplicationWindow {
             settings.contentsShown = true;
             break;
         case "closeTab":
-            backend.closeTab(backend.currentIndex);
+            backend.tabs.close(backend.tabs.currentIndex);
             break;
         case "toggleSplit":
-            backend.toggleSplit();
+            backend.tabs.toggleSplit();
             break;
         case "otherPane":
-            backend.otherPane();
+            backend.tabs.otherPane();
             break;
         case "openBeside":
             if (path !== "")
-                backend.openBeside(path);
+                backend.tabs.openBeside(path);
             break;
         case "closeAllTabs":
-            backend.closeAllTabs();
+            backend.tabs.closeAll();
             break;
         case "armHighlighter":
             if (ready && doc.canMark)
@@ -323,7 +323,7 @@ ApplicationWindow {
             reader.focusPages();
             break;
         case "syncNotes":
-            backend.syncNotes();
+            backend.notes.sync();
             break;
         case "nextMark":
             if (ready)
@@ -360,7 +360,7 @@ ApplicationWindow {
             backend.exportNotes();
             break;
         case "openNotesFile":
-            backend.openNotesFile();
+            backend.notes.openFile();
             break;
         case "openFile":
             backend.pickFile();
@@ -491,7 +491,7 @@ ApplicationWindow {
                     Btn {
                         text: qsTr("Library")
                         chosen: !win.reading
-                        onClicked: backend.currentIndex = -1
+                        onClicked: backend.tabs.currentIndex = -1
                     }
 
                     TabStrip {
@@ -501,7 +501,7 @@ ApplicationWindow {
                         Layout.preferredWidth: 1
                     }
                     Rectangle {
-                        visible: backend.split > 0
+                        visible: backend.tabs.split > 0
                         Layout.preferredWidth: 1
                         Layout.preferredHeight: 22
                         color: theme.line
@@ -509,7 +509,7 @@ ApplicationWindow {
                     TabStrip {
                         objectName: "tabs1"
                         pane: 1
-                        visible: backend.split > 0
+                        visible: backend.tabs.split > 0
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 1
@@ -550,7 +550,7 @@ ApplicationWindow {
                     visible: shown
                     onTagChosen: name => library.filterByTag(name)
                     onChosen: {
-                        backend.currentIndex = -1;
+                        backend.tabs.currentIndex = -1;
                         library.focusList();
                     }
                 }
@@ -584,8 +584,8 @@ ApplicationWindow {
                     anchors.fill: parent
                     keys: ["text/uri-list"]
                     onDropped: drop => {
-                        if (win.reading && readerPane.split && readerPane.paneAt(drop.x) !== backend.pane)
-                            backend.otherPane();
+                        if (win.reading && readerPane.split && readerPane.paneAt(drop.x) !== backend.tabs.pane)
+                            backend.tabs.otherPane();
                         backend.dropped(drop.urls);
                     }
                 }

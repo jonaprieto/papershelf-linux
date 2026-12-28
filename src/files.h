@@ -18,5 +18,7 @@ bool same(const QString &a, const QString &b);
 bool free(const QString &from, const QString &to);
 QString move(const QString &from, const QString &to);
 QString trash(const QString &path);
+QString canonical(const QString &path);
+QString write(const QString &path, const QByteArray &bytes);
 
 } // namespace Files

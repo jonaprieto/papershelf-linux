@@ -43,7 +43,7 @@ int main(int argc, char *argv[]) {
     const Places places = Places::standard();
     const QString instance = places.instance();
     const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
-    if (!looking && Backend::handOver(instance, options.positionalArguments()))
+    if (!looking && Instance::handOver(instance, options.positionalArguments()))
         return 0;
 
     // Matches the window to papershelf.desktop, so the compositor (Wayland app_id)

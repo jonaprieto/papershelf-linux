@@ -8,7 +8,7 @@ Panel {
     property var offered: []
     readonly property var paper: backend.shelf.tags && path !== "" ? backend.shelf.details(path) : ({})
     readonly property var has: paper.tags || []
-    readonly property bool asking: backend.identifier.running
+    readonly property bool asking: backend.assistant.identifier.running
     readonly property var rows: {
         const text = field.text.trim().toLowerCase();
         const out = backend.shelf.tags.filter(tag => !has.includes(tag.name) && tag.name.toLowerCase().includes(text)).map(tag => ({
@@ -30,7 +30,7 @@ Panel {
         offered = [];
         field.text = "";
         open();
-        backend.identifier.refresh();
+        backend.assistant.identifier.refresh();
         field.forceActiveFocus();
     }
     function add(names) {
@@ -43,10 +43,10 @@ Panel {
 
     anchors.centerIn: Overlay.overlay
     width: Math.min(460, parent.width - 40)
-    onClosed: backend.identifier.stop()
+    onClosed: backend.assistant.identifier.stop()
 
     Connections {
-        target: backend
+        target: backend.assistant
         function onTagsSuggested(path, tags) {
             if (path === panel.path && panel.opened)
                 panel.offered = tags;
@@ -177,9 +177,9 @@ Panel {
             Btn {
                 objectName: "suggestTags"
                 visible: backend.settings.aiEnabled && !panel.asking
-                text: qsTr("Ask %1").arg(backend.identifier.name)
+                text: qsTr("Ask %1").arg(backend.assistant.identifier.name)
                 tip: qsTr("Sends the text of the first pages and the names of your tags, and suggests some")
-                onClicked: backend.suggestTags(panel.path)
+                onClicked: backend.assistant.suggestTags(panel.path)
             }
             BusyIndicator {
                 visible: panel.asking

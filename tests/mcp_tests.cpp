@@ -283,31 +283,31 @@ private slots:
         Backend window(shelf.places);
         QVERIFY(window.listen(shelf.places.instance()));
         window.start();
-        window.open(path);
-        QTRY_VERIFY(window.current() && window.current()->ready());
+        window.tabs()->open(path);
+        QTRY_VERIFY(window.tabs()->current() && window.tabs()->current()->ready());
         QSignalSpy raised(&window, &Backend::raiseWanted);
 
         QVERIFY(!shelf.call("add_bookmark", {{"path", path}, {"page", 2}, {"label", "Choice"}}).contains("error"));
-        QTRY_COMPARE(window.bookmarks().size(), 1);
+        QTRY_COMPARE(window.bookmarks()->all().size(), 1);
         const QJsonValue id = shelf.call("list_bookmarks", {{"path", path}})["bookmarks"][0]["id"];
         QVERIFY(shelf.call("rename_bookmark", {{"path", shelf.at("logic/order.pdf")}, {"id", id}, {"label", "No"}}).contains("error"));
         QVERIFY(!shelf.call("rename_bookmark", {{"path", path}, {"id", id}, {"label", "The axiom"}}).contains("error"));
-        QTRY_COMPARE(window.bookmarks().value(0).toMap()["label"].toString(), "The axiom");
+        QTRY_COMPARE(window.bookmarks()->all().value(0).toMap()["label"].toString(), "The axiom");
         QVERIFY(!shelf.call("remove_bookmark", {{"path", path}, {"id", id}}).contains("error"));
-        QTRY_COMPARE(window.bookmarks().size(), 0);
+        QTRY_COMPARE(window.bookmarks()->all().size(), 0);
 
-        const int before = int(window.current()->styles().size());
+        const int before = int(window.tabs()->current()->styles().size());
         const QString style = shelf.call("add_highlighter", {{"color", "#9b59b6"}, {"meaning", "To cite"}})["style"]["style_id"].toString();
-        QTRY_COMPARE(window.current()->styles().size(), before + 1);
+        QTRY_COMPARE(window.tabs()->current()->styles().size(), before + 1);
         QVERIFY(!shelf.call("set_highlight_profile", {{"path", path}, {"style_id", style}, {"meaning", "Quoted"}}).contains("error"));
-        QTRY_COMPARE(window.current()->styles().last().toMap()["meaning"].toString(), "Quoted");
+        QTRY_COMPARE(window.tabs()->current()->styles().last().toMap()["meaning"].toString(), "Quoted");
         QCOMPARE(shelf.call("get_highlight_profile")["styles"].toArray().last()["meaning"].toString(), "To cite");
         QVERIFY(!shelf.call("set_highlight_profile", {{"path", path}, {"style_id", style}, {"reset", true}}).contains("error"));
-        QTRY_COMPARE(window.current()->styles().last().toMap()["meaning"].toString(), "To cite");
+        QTRY_COMPARE(window.tabs()->current()->styles().last().toMap()["meaning"].toString(), "To cite");
         QVERIFY(shelf.call("set_highlight_profile", {{"style_id", style}, {"color", "red"}}).contains("error"));
 
         QVERIFY(!shelf.call("add_highlight", {{"path", path}, {"page", 1}, {"text", "Sets have"}}).contains("error"));
-        QTRY_COMPARE_WITH_TIMEOUT(window.current()->marks().size(), 1, 8000);
+        QTRY_COMPARE_WITH_TIMEOUT(window.tabs()->current()->marks().size(), 1, 8000);
         QCOMPARE(raised.count(), 0);
     }
 
