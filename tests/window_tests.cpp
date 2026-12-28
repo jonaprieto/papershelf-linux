@@ -790,6 +790,70 @@ private slots:
         QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
     }
 
+    void papersAreRenamedAndNamedBack() {
+        App app;
+        app.papers();
+        app.start();
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QTRY_COMPARE(app.backend->stage(), "");
+        QSignalSpy said(app.backend.get(), &Backend::message);
+        QVERIFY(app.open("sets.pdf"));
+        QVERIFY(app.drag("have elements"));
+        app.press('1');
+        QTRY_VERIFY(QFile::exists(app.shelf("sets-notes.md")));
+        app.backend->setCurrentIndex(-1);
+
+        app.press(Qt::Key_F2, Qt::ControlModifier);
+        QTRY_VERIFY(app.shown("renamePanel"));
+        app.backend->settings()->set("namePattern", "[author:surname]-[title]");
+        auto *renames = app.backend->renames();
+        QTRY_VERIFY(renames->count() == 3 && !renames->working());
+        QTRY_COMPARE(renames->data(renames->index(2), Renames::Name).toString(), "m-type-systems.pdf");
+        app.click("choose2");
+        QCOMPARE(renames->chosen(), 2);
+        auto *list = app.popup("renames");
+        QMetaObject::invokeMethod(list, "forceActiveFocus");
+        list->setProperty("currentIndex", 0);
+        app.press(Qt::Key_Return);
+        QTRY_VERIFY(app.at("newName"));
+        app.type("mine");
+        app.press(Qt::Key_Return);
+        QCOMPARE(renames->data(renames->index(0), Renames::Name).toString(), "mine.pdf");
+        app.press(Qt::Key_Return, Qt::ControlModifier);
+        QTRY_VERIFY(!app.popup("renamePanel")->property("visible").toBool());
+        QCOMPARE(said.last()[0].toString(), "Renamed 2 papers.");
+        QVERIFY(QFile::exists(app.shelf("logic/mine.pdf")));
+        QVERIFY(QFile::exists(app.shelf("h-naive-sets.pdf")));
+        QVERIFY(QFile::exists(app.shelf("h-naive-sets-notes.md")));
+        QVERIFY(QFile::exists(app.shelf("types.pdf")));
+
+        app.backend->setCurrentIndex(0);
+        QCOMPARE(app.backend->current()->path(), app.shelf("h-naive-sets.pdf"));
+        QCOMPARE(app.backend->current()->marks().size(), 1);
+        app.backend->current()->undo();
+        QTRY_COMPARE(app.saved("h-naive-sets.pdf").size(), 0);
+        app.backend->setCurrentIndex(-1);
+
+        app.press(Qt::Key_Z, Qt::ControlModifier);
+        QTRY_VERIFY(app.shown("confirm"));
+        app.click("confirmYes");
+        QTRY_VERIFY(QFile::exists(app.shelf("sets.pdf")));
+        QTRY_COMPARE(said.last()[0].toString(), "2 papers have their old names again.");
+        QVERIFY(QFile::exists(app.shelf("logic/order.pdf")));
+        QCOMPARE(app.backend->shelf()->count(), 3);
+        QTRY_VERIFY(!app.popup("confirm")->property("visible").toBool());
+
+        QVERIFY(app.open("types.pdf"));
+        app.press(Qt::Key_F2);
+        QTRY_VERIFY(app.at("newName"));
+        app.type("systems of types");
+        app.press(Qt::Key_Return);
+        QTRY_COMPARE(app.reading(), "systems of types");
+        QVERIFY(QFile::exists(app.shelf("systems of types.pdf")));
+        QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
+    }
+
     void anAnswerIsKeptAsAReply() {
         App app;
         app.papers();

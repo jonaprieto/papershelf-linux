@@ -132,8 +132,10 @@ Item {
         MenuItem { text: qsTr("Edit the details"); onTriggered: win.editDetails(choices.paper.path) }
         MenuItem { text: qsTr("Tags"); onTriggered: win.editTags(choices.paper.path) }
         MenuItem { text: qsTr("Citation"); onTriggered: win.editCitation(choices.paper.path) }
+        MenuItem { text: qsTr("Rename the file"); onTriggered: win.run("rename") }
         MenuItem { text: qsTr("Show in the file manager"); onTriggered: backend.showInFiles(choices.paper.path) }
         MenuItem { text: qsTr("Copy the path"); onTriggered: backend.copy(choices.paper.path) }
+        MenuItem { text: qsTr("Move to the trash"); onTriggered: win.trash(choices.paper.path) }
     }
     PaperMenu { id: paperMenu }
 
@@ -194,6 +196,7 @@ Item {
                 onClicked: backend.settings.sortDescending = !backend.settings.sortDescending
             }
             IconBtn { glyph: "quote"; tip: qsTr("Bibliography of these papers"); onClicked: win.run("viewBibliography") }
+            IconBtn { glyph: "rename"; tip: qsTr("Rename these papers"); onClicked: win.run("renameListed") }
             IconBtn { glyph: "grid"; chosen: pane.covers; tip: qsTr("Covers"); onClicked: pane.show("covers") }
             IconBtn { glyph: "list"; chosen: !pane.covers; tip: qsTr("List"); onClicked: pane.show("list") }
         }
@@ -420,7 +423,7 @@ Item {
                     opacity: 0.65
                     font.pixelSize: 13
                     visible: empty.fresh && backend.stage === ""
-                    text: qsTr("Add the folders where you keep your PDFs. PaperShelf reads them where they are and never moves them. You can also drop folders or papers here.")
+                    text: qsTr("Add the folders where you keep your PDFs. PaperShelf reads them where they are and changes no file until you ask. You can also drop folders or papers here.")
                 }
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter

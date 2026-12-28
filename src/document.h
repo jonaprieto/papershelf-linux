@@ -42,6 +42,7 @@ public:
 public slots:
     void open();
     void watch(bool on);
+    void follow(const QString &path);
     void readPage(int page);
     void edit(const QList<MarkEdit> &edits, int reason);
     void find(const QString &text, int serial);
@@ -68,7 +69,7 @@ private:
 // decides the scale.
 class Document : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString path READ path CONSTANT)
+    Q_PROPERTY(QString path READ path NOTIFY pathChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY loaded)
     Q_PROPERTY(bool locked READ locked NOTIFY loaded)
@@ -105,6 +106,7 @@ public:
     ~Document() override;
 
     QString path() const { return m_path; }
+    void setPath(const QString &path);
     QString title() const { return m_title; }
     void setTitle(const QString &title);
     bool ready() const { return !m_facts.sizes.isEmpty(); }
@@ -184,6 +186,7 @@ public:
     bool busy() const { return m_saving > 0; }
 
 signals:
+    void pathChanged();
     void titleChanged();
     void loaded();
     void pageChanged();

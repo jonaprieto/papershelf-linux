@@ -21,6 +21,7 @@
 #include "highlighters.h"
 #include "library.h"
 #include "scanner.h"
+#include "renames.h"
 #include "settings.h"
 #include "shelf.h"
 
@@ -64,6 +65,7 @@ class Backend : public QObject {
     Q_PROPERTY(Commands *commands READ commands CONSTANT)
     Q_PROPERTY(Agent *agent READ agent CONSTANT)
     Q_PROPERTY(Citations *citations READ citations CONSTANT)
+    Q_PROPERTY(Renames *renames READ renames CONSTANT)
     Q_PROPERTY(Agent *identifier READ identifier CONSTANT)
     Q_PROPERTY(QList<QObject *> tabs READ tabs NOTIFY tabsChanged)
     Q_PROPERTY(int split READ split NOTIFY tabsChanged)
@@ -93,6 +95,7 @@ public:
     Commands *commands() { return &m_commands; }
     Agent *agent() { return &m_agent; }
     Citations *citations() { return &m_citations; }
+    Renames *renames() { return &m_renames; }
     Agent *identifier() { return &m_identifier; }
     QList<QObject *> tabs() const { return m_tabs; }
     int split() const { return m_split; }
@@ -135,6 +138,7 @@ public:
     Q_INVOKABLE void addSources(const QStringList &paths);
     Q_INVOKABLE void removeSource(const QString &path);
     Q_INVOKABLE void rescan();
+    Q_INVOKABLE void trash(const QString &path);
     Q_INVOKABLE void clearCovers();
 
     Q_INVOKABLE void addPassword(const QString &password, bool keep);
@@ -210,6 +214,8 @@ private:
     void consult(const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &text)> &source,
                  const std::function<void(const QString &answer)> &then);
     void retire(Document *document);
+    void settle(const QStringList &paths);
+    void follow(const QList<Move> &moves);
     void nameTabs();
 
     Places m_places;
@@ -221,6 +227,7 @@ private:
     Shelf m_shelf;
     Library m_library;
     Citations m_citations;
+    Renames m_renames;
     std::unique_ptr<FilePicker> m_picker;
 
     QThread m_indexThread;

@@ -22,6 +22,8 @@
 #include <mupdf/fitz.h>
 #include <mupdf/pdf.h>
 
+#include "files.h"
+
 namespace {
 
 fz_context *newContext() {
@@ -627,6 +629,7 @@ bool PdfFile::edit(const QString &path, QList<MarkEdit> &edits, QString *error) 
             cleanUp();
             return false;
         }
+        const QMutexLocker locker(&Files::changing());
         if (stampOf(original) != before) {
             cleanUp();
             continue;

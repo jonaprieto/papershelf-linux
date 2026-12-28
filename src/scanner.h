@@ -11,6 +11,7 @@
 #include <QTimer>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 
 #include "library.h"
@@ -82,6 +83,9 @@ public:
 
     void stop() { m_stop = true; }
 
+    // Runs work on the indexer's thread, ahead of the papers still to be read.
+    void interrupt(const std::function<void()> &work);
+
     static Paper readPaper(const FoundFile &file, const QStringList &passwords);
     static QString readText(const QString &path, const QStringList &passwords);
 
@@ -90,12 +94,17 @@ public slots:
     void setSources(const QStringList &roots, bool followIgnore, bool watch, bool indexText);
     void setPasswords(const QStringList &passwords);
     void rescan();
+    void moveFiles(const QList<Move> &moves);
+    void undoMoves();
+    void trashFiles(const QStringList &paths, const QString &keeper);
 
 signals:
     void loaded(const QList<Paper> &papers);
     void updated(const QList<Paper> &papers);
     void removed(const QStringList &paths);
-    void moved(const QString &from, const QString &to);
+    void moved(const QList<Move> &moves);
+    void renamed(int done, bool undone, const QStringList &problems);
+    void trashed(int done, const QStringList &problems);
     void sourcesMissing(const QStringList &roots);
     void progress(const QString &stage, int done, int total);
     void textCounted(int count);
@@ -105,6 +114,8 @@ signals:
 private:
     void scan();
     void indexNext();
+    void follow(const Move &move, const FoundFile *file = nullptr);
+    void carryOut(const QList<Move> &moves, bool undoing);
 
     QString m_libraryPath;
     std::unique_ptr<Library> m_library;
@@ -119,4 +130,6 @@ private:
     bool m_watch = true;
     bool m_indexText = true;
     std::atomic<bool> m_stop = false;
+    std::atomic<int> m_waiting = 0;
+    bool m_unfinished = false;
 };

@@ -162,7 +162,7 @@ QVariantMap Shelf::at(int row) const {
 }
 
 int Shelf::rowOf(const QString &path) const {
-    const auto found = m_rows.constFind(path);
+    const auto found = m_rows.constFind(m_rows.contains(path) ? path : m_moved.value(path));
     return found == m_rows.constEnd() ? -1 : int(m_visible.indexOf(*found));
 }
 
@@ -252,14 +252,19 @@ void Shelf::remove(const QStringList &paths) {
     replace(kept);
 }
 
-void Shelf::rename(const QString &from, const QString &to) {
-    const auto row = m_rows.constFind(from);
-    if (row == m_rows.constEnd())
-        return;
+void Shelf::rename(const QList<Move> &moves) {
     QList<Paper> papers = m_papers;
-    papers[*row].path = to;
-    m_tagsByPath.insert(to, m_tagsByPath.take(from));
-    replace(papers);
+    m_moved.clear();
+    for (const Move &move : moves) {
+        const auto row = m_rows.constFind(move.from);
+        if (row == m_rows.constEnd())
+            continue;
+        papers[*row].path = move.to;
+        m_tagsByPath.insert(move.to, m_tagsByPath.take(move.from));
+        m_moved.insert(move.from, move.to);
+    }
+    if (!m_moved.isEmpty())
+        replace(papers);
 }
 
 void Shelf::setReading(const QString &path, int page, qint64 opened) {

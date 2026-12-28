@@ -338,6 +338,11 @@ void Indexer::scan() {
     const Walk walk = walkSources(m_roots, m_followIgnore, m_stop);
     if (m_stop)
         return;
+    if (m_waiting > 0) {
+        m_unfinished = true;
+        emit progress("", 0, 0);
+        return;
+    }
     emit sourcesMissing(walk.missingRoots);
     if (m_watch) {
         m_watcher->setFolders(walk.folders);
@@ -360,6 +365,7 @@ void Indexer::scan() {
     }
 
     QList<FoundFile> toRead;
+    QList<Move> moves;
     for (const FoundFile &file : walk.files) {
         const auto known = m_known.constFind(file.path);
         if (known != m_known.constEnd() && known->modified == file.modified && known->bytes == file.bytes) {
@@ -371,12 +377,15 @@ void Indexer::scan() {
         }
         const QString before = known == m_known.constEnd() ? goneByStamp.take({file.bytes, file.modified}) : QString();
         if (!before.isEmpty() && m_library->moveFile(before, file.path)) {
-            m_known.remove(before);
+            follow({before, file.path}, &file);
             gone.removeOne(before);
-            emit moved(before, file.path);
+            moves.append({before, file.path});
+            continue;
         }
         toRead.append(file);
     }
+    if (!moves.isEmpty())
+        emit moved(moves);
     if (!gone.isEmpty()) {
         m_library->transaction([&] {
             for (const QString &path : std::as_const(gone))
@@ -390,6 +399,10 @@ void Indexer::scan() {
 
     constexpr qsizetype batch = 64;
     for (qsizetype at = 0; at < toRead.size() && !m_stop; at += batch) {
+        if (m_waiting > 0) {
+            m_unfinished = true;
+            break;
+        }
         const QList<FoundFile> files = toRead.mid(at, batch);
         QList<Paper> papers(files.size());
         for (qsizetype i = 0; i < files.size(); ++i)
@@ -423,6 +436,75 @@ void Indexer::scan() {
     emit textCounted(m_library->textCount());
     if (m_indexText)
         m_textTimer->start(0);
+}
+
+void Indexer::follow(const Move &move, const FoundFile *file) {
+    m_textFailed.remove(move.from);
+    if (!m_known.contains(move.from))
+        return;
+    Paper paper = m_known.take(move.from);
+    paper.path = move.to;
+    paper.documentId = m_library->documentAt(move.to);
+    if (file) {
+        paper.root = file->root;
+        paper.inode = file->inode;
+    }
+    if (const int year = yearIn(paper.fileName()); year && !paper.edited)
+        paper.year = year;
+    m_library->saveFacts(paper);
+    m_library->readDetails(paper);
+    m_known.insert(move.to, paper);
+}
+
+void Indexer::carryOut(const QList<Move> &moves, bool undoing) {
+    QList<Move> done;
+    const QStringList problems = m_library->moveFiles(moves, &done, !undoing);
+    if (undoing)
+        m_library->forgetLastMoves();
+    m_library->transaction([&] {
+        for (const Move &move : std::as_const(done))
+            follow(move);
+        return true;
+    });
+    QList<Paper> papers;
+    for (const Move &move : std::as_const(done))
+        if (m_known.contains(move.to))
+            papers.append(m_known[move.to]);
+    emit moved(done);
+    emit updated(papers);
+    emit renamed(int(done.size()), undoing, problems);
+}
+
+void Indexer::moveFiles(const QList<Move> &moves) { carryOut(moves, false); }
+
+void Indexer::undoMoves() { carryOut(m_library->lastMoves(), true); }
+
+void Indexer::trashFiles(const QStringList &paths, const QString &keeper) {
+    QStringList done;
+    QStringList problems;
+    for (const QString &path : paths) {
+        if (!keeper.isEmpty())
+            m_library->inherit(keeper, path);
+        if (const QString error = Files::trash(path); !error.isEmpty()) {
+            problems.append(QFileInfo(path).fileName() + ": " + error);
+            continue;
+        }
+        m_library->forgetFile(path);
+        m_known.remove(path);
+        done.append(path);
+    }
+    emit removed(done);
+    emit trashed(int(done.size()), problems);
+}
+
+void Indexer::interrupt(const std::function<void()> &work) {
+    ++m_waiting;
+    QMetaObject::invokeMethod(this, [this, work] {
+        if (m_library && m_library->isOpen())
+            work();
+        if (--m_waiting == 0 && std::exchange(m_unfinished, false))
+            rescan();
+    }, Qt::QueuedConnection);
 }
 
 void Indexer::indexNext() {

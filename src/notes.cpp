@@ -115,6 +115,11 @@ QString Notes::sidecarPath(const QString &pdf) {
     return info.absolutePath() + '/' + info.completeBaseName() + "-notes.md";
 }
 
+bool Notes::isOurs(const QString &sidecar) {
+    QFile file(sidecar);
+    return file.open(QIODevice::ReadOnly) && file.readLine().startsWith(generated.toUtf8());
+}
+
 QString Notes::sidecarState(const QString &pdf, const QString &markdown, bool anyMarks) {
     QFile file(sidecarPath(pdf));
     if (!file.exists())

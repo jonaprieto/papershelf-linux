@@ -20,7 +20,7 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property bool reading: backend.current !== null
-    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || citationPanel.visible || bibliography.visible || meanings.visible || question.visible
+    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || citationPanel.visible || bibliography.visible || renamePanel.visible || meanings.visible || question.visible
     readonly property bool typing: activeFocusItem !== null && activeFocusItem["cursorPosition"] !== undefined && activeFocusItem["readOnly"] !== true
     readonly property PageView reader: readerPane.active
     readonly property alias rails: readerPane
@@ -55,6 +55,17 @@ ApplicationWindow {
         return theme.colors[["yellow", "blue", "green", "cyan", "red", "magenta"][hash % 6]] || theme.accent
     }
     function confirm(text, action, then) { question.text = text; question.action = action; question.then = then; question.open() }
+    function undoRename() {
+        backend.renames.countUndoable()
+        const papers = backend.renames.undoable
+        if (papers === 0)
+            say(qsTr("There is no renaming to undo."))
+        else
+            confirm(qsTr("Give %Ln papers their old names back?", "", papers), qsTr("Undo"), () => backend.renames.undo())
+    }
+    function trash(path) {
+        confirm(qsTr("Move “%1” to the trash? The file leaves its folder.").arg(path.substring(path.lastIndexOf("/") + 1)), qsTr("Move to the trash"), () => backend.trash(path))
+    }
     function markedSnippet(text) {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\u0002/g, "<b>").replace(/\u0003/g, "</b>")
     }
@@ -171,6 +182,10 @@ ApplicationWindow {
         case "viewBibliography": bibliography.show(); break
         case "copyBibliography": if (!bibliography.visible) backend.citations.gather(); backend.copy(backend.citations.document(), qsTr("Copied %Ln citations", "", backend.citations.count)); break
         case "saveBibliography": if (!bibliography.visible) backend.citations.gather(); backend.exportBibliography(); break
+        case "rename": if (path !== "") renamePanel.show(path); break
+        case "renameListed": renamePanel.show(""); break
+        case "undoRename": undoRename(); break
+        case "trash": if (path !== "") trash(path); break
         case "showInFiles": if (path !== "") backend.showInFiles(path); break
         case "copyPath": backend.copy(path); break
         case "copyName": backend.copy(path.substring(path.lastIndexOf("/") + 1)); break
@@ -289,6 +304,7 @@ ApplicationWindow {
     AskPanel { id: askPanel; objectName: "ask" }
     DetailsPanel { id: detailsPanel; objectName: "details" }
     BibliographyPanel { id: bibliography; objectName: "bibliographyPanel" }
+    RenamePanel { id: renamePanel; objectName: "renamePanel" }
     CitationPanel { id: citationPanel; objectName: "citationPanel" }
     TagPanel { id: tagPanel; objectName: "tagPanel" }
     MeaningsPanel { id: meanings; objectName: "meanings"; doc: win.paper }

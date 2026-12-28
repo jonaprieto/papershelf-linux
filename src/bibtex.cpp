@@ -98,6 +98,34 @@ QString escape(const QString &plain) {
     return out;
 }
 
+QString plain(const QString &latex) {
+    static const QHash<QString, ushort> accents{{"`", 0x300}, {"'", 0x301}, {"^", 0x302}, {"~", 0x303}, {"=", 0x304}, {"u", 0x306}, {".", 0x307}, {"\"", 0x308},
+                                                {"r", 0x30a}, {"H", 0x30b}, {"v", 0x30c}, {"c", 0x327}, {"k", 0x328}};
+    static const QList<QPair<QString, QString>> words{{"textbackslash", ""}, {"textasciitilde", "~"}, {"textasciicircum", "^"}, {"ss", "ß"}, {"ae", "æ"}, {"AE", "Æ"},
+                                                      {"oe", "œ"}, {"OE", "Œ"}, {"aa", "å"}, {"AA", "Å"}, {"o", "ø"}, {"O", "Ø"}, {"l", "ł"}, {"L", "Ł"}, {"i", "ı"}};
+    static const QRegularExpression accent("\\\\(?:([`'^\"~=.])\\s*|([uvHckr])(?=[\\s{])\\s*)(?:\\{\\s*\\\\?(\\p{L})\\s*\\}|\\\\?(\\p{L}))");
+    static const QRegularExpression command("\\\\([A-Za-z]+)\\s*(?:\\{\\})?");
+    QString out;
+    qsizetype at = 0;
+    for (auto found = accent.globalMatch(latex); found.hasNext();) {
+        const auto match = found.next();
+        out += latex.mid(at, match.capturedStart() - at) + match.captured(3) + match.captured(4) + QChar(accents.value(match.captured(1) + match.captured(2)));
+        at = match.capturedEnd();
+    }
+    const QString rest = out + latex.mid(at);
+    out.clear();
+    at = 0;
+    for (auto found = command.globalMatch(rest); found.hasNext();) {
+        const auto match = found.next();
+        const auto word = std::ranges::find(words, match.captured(1), &QPair<QString, QString>::first);
+        out += rest.mid(at, match.capturedStart() - at) + (word == words.end() ? QString() : word->second);
+        at = match.capturedEnd();
+    }
+    out += rest.mid(at);
+    static const QRegularExpression escaped("\\\\([&%$#_{}])|[{}]");
+    return out.replace(escaped, "\\1").replace("--", "-").simplified().normalized(QString::NormalizationForm_C);
+}
+
 QStringList people(const QString &authors) {
     static const QRegularExpression strong("\\s*;\\s*|\\s+&\\s+|,?\\s+and\\s+");
     QStringList names = authors.simplified().split(strong, Qt::SkipEmptyParts);

@@ -71,6 +71,7 @@ const char *const files = R"sql(
 CREATE TABLE IF NOT EXISTS file_facts (path TEXT PRIMARY KEY, root TEXT NOT NULL, byte_count INTEGER NOT NULL,
   modified_ns INTEGER NOT NULL, inode INTEGER NOT NULL, page_count INTEGER NOT NULL, year INTEGER NOT NULL,
   locked INTEGER NOT NULL, unreadable INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS file_moves (id INTEGER PRIMARY KEY, batch INTEGER NOT NULL, source TEXT NOT NULL, target TEXT NOT NULL);
 )sql";
 
 QString now() { return QDateTime::currentDateTimeUtc().toString("yyyy-MM-ddTHH:mm:ss.zzzZ"); }
@@ -207,7 +208,8 @@ QList<Paper> Library::papers() {
     Statement rows(*this, R"sql(
 SELECT f.path, f.root, f.byte_count, f.modified_ns, f.inode, f.page_count,
        coalesce(json_extract(d.document_info, '$.year'), f.year), f.locked, f.unreadable,
-       d.id, d.title, d.author, l.first_seen_at, r.page, r.updated_at, t.document_id IS NOT NULL
+       d.id, d.title, d.author, l.first_seen_at, r.page, r.updated_at, t.document_id IS NOT NULL,
+       json_extract(d.document_info, '$.edited') IS NOT NULL
 FROM file_facts f JOIN locations l ON l.path = f.path JOIN documents d ON d.id = l.document_id
 LEFT JOIN reading_positions r ON r.document_id = d.id
 LEFT JOIN extracted_text t ON t.document_id = d.id)sql");
@@ -229,6 +231,7 @@ LEFT JOIN extracted_text t ON t.document_id = d.id)sql");
         paper.page = int(rows.number(13));
         paper.opened = seconds(rows.text(14));
         paper.indexed = rows.number(15);
+        paper.edited = rows.number(16);
         paper.tags = tags.value(paper.path);
         out.append(paper);
     }
@@ -263,14 +266,15 @@ author = CASE WHEN json_extract(document_info, '$.edited') THEN author ELSE coal
 }
 
 void Library::readDetails(Paper &paper) {
-    Statement find(*this, R"sql(SELECT d.title, d.author, coalesce(json_extract(d.document_info, '$.year'), f.year)
-FROM locations l JOIN documents d ON d.id = l.document_id JOIN file_facts f ON f.path = l.path WHERE l.path = ?)sql");
+    Statement find(*this, R"sql(SELECT d.title, d.author, coalesce(json_extract(d.document_info, '$.year'), f.year),
+json_extract(d.document_info, '$.edited') IS NOT NULL FROM locations l JOIN documents d ON d.id = l.document_id JOIN file_facts f ON f.path = l.path WHERE l.path = ?)sql");
     find.bind(paper.path);
     if (!find.next())
         return;
     paper.title = find.text(0);
     paper.author = find.text(1);
     paper.year = int(find.number(2));
+    paper.edited = find.number(3);
 }
 
 bool Library::saveDetails(const QString &path, const QString &title, const QString &author, int year) {
@@ -296,9 +300,75 @@ bool Library::forgetFile(const QString &path) {
 
 bool Library::moveFile(const QString &from, const QString &to) {
     return transaction([&] {
+        if (documentAt(from).isEmpty())
+            return !documentAt(to).isEmpty();
         return Statement(*this, "DELETE FROM locations WHERE path = ?").bind(to).run()
             && Statement(*this, "UPDATE locations SET path = ?, last_seen_at = ? WHERE path = ?").bind(to).bind(now()).bind(from).run()
-            && Statement(*this, "DELETE FROM file_facts WHERE path IN (?, ?)").bind(from).bind(to).run();
+            && Statement(*this, "DELETE FROM file_facts WHERE path = ?").bind(to).run()
+            && Statement(*this, "UPDATE file_facts SET path = ? WHERE path = ?").bind(to).bind(from).run();
+    });
+}
+
+QStringList Library::moveFiles(const QList<Move> &moves, QList<Move> *done, bool keepLog) {
+    QStringList problems;
+    qint64 batch = 0;
+    constexpr qsizetype together = 64;
+    for (qsizetype at = 0; at < moves.size(); at += together) {
+        QList<Move> moved;
+        const bool saved = transaction([&] {
+            if (batch == 0) {
+                Statement last(*this, "SELECT coalesce(max(batch), 0) + 1 FROM file_moves");
+                batch = last.next() ? last.number(0) : 1;
+            }
+            for (const Move &move : moves.mid(at, together)) {
+                if (const QString error = Files::move(move.from, move.to); !error.isEmpty()) {
+                    problems.append(QFileInfo(move.from).fileName() + ": " + error);
+                    continue;
+                }
+                moved.append(move);
+                if (!documentAt(move.from).isEmpty() && !moveFile(move.from, move.to))
+                    return false;
+                if (keepLog && !Statement(*this, "INSERT INTO file_moves(batch, source, target) VALUES(?, ?, ?)").bind(batch).bind(move.from).bind(move.to).run())
+                    return false;
+            }
+            return true;
+        });
+        if (!saved) {
+            problems.append(m_error);
+            for (auto move = moved.crbegin(); move != moved.crend(); ++move)
+                Files::move(move->to, move->from);
+            break;
+        }
+        done->append(moved);
+    }
+    return problems;
+}
+
+QList<Move> Library::lastMoves() {
+    QList<Move> out;
+    Statement rows(*this, "SELECT target, source FROM file_moves WHERE batch = (SELECT max(batch) FROM file_moves) ORDER BY id DESC");
+    while (rows.next())
+        out.append({rows.text(0), rows.text(1)});
+    return out;
+}
+
+bool Library::forgetLastMoves() {
+    return execute("DELETE FROM file_moves WHERE batch = (SELECT max(batch) FROM file_moves)");
+}
+
+bool Library::inherit(const QString &keeper, const QString &spare) {
+    const QString to = documentAt(keeper);
+    const QString from = documentAt(spare);
+    if (to.isEmpty() || from.isEmpty() || to == from)
+        return true;
+    return transaction([&] {
+        for (const char *copy : {"INSERT OR IGNORE INTO document_tags(document_id, tag_id) SELECT ?, tag_id FROM document_tags WHERE document_id = ?",
+                                 "INSERT OR IGNORE INTO bibtex_entries(document_id, entry, origin, updated_at) SELECT ?, entry, origin, updated_at FROM bibtex_entries WHERE document_id = ?",
+                                 "INSERT OR IGNORE INTO bookmarks(document_id, page, label, created_at, updated_at) SELECT ?, page, label, created_at, updated_at FROM bookmarks WHERE document_id = ?",
+                                 "INSERT OR IGNORE INTO reading_positions(document_id, page, page_count, updated_at) SELECT ?, page, page_count, updated_at FROM reading_positions WHERE document_id = ?"})
+            if (!Statement(*this, copy).bind(to).bind(from).run())
+                return false;
+        return true;
     });
 }
 

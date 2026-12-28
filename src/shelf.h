@@ -70,7 +70,7 @@ public:
     void replace(const QList<Paper> &papers);
     void update(const QList<Paper> &papers);
     void remove(const QStringList &paths);
-    void rename(const QString &from, const QString &to);
+    void rename(const QList<Move> &moves);
     void setReading(const QString &path, int page, qint64 opened);
     void setDetails(const QString &path, const QString &title, const QString &author, int year);
 
@@ -102,6 +102,7 @@ private:
     QList<Paper> m_papers;
     QStringList m_haystacks;
     QHash<QString, int> m_rows;
+    QHash<QString, QString> m_moved;
     QList<int> m_order;
     QList<int> m_visible;
     QHash<QString, TextHit> m_hits;

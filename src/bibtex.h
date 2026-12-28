@@ -60,6 +60,7 @@ namespace Bibtex {
 
 QStringList types();
 QString escape(const QString &plain);
+QString plain(const QString &latex);
 QStringList people(const QString &authors);
 QString familyFirst(const QString &name);
 QString citationKey(const QString &author, const QString &year, const QString &title);

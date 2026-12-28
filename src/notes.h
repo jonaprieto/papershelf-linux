@@ -41,6 +41,7 @@ QString withReply(const QString &note, const QString &author, const QString &tex
 QString markdown(const QString &path, const QString &title, const QList<NotedMark> &marks, const NotesOptions &options,
                  const QDateTime &now);
 QString sidecarPath(const QString &pdf);
+bool isOurs(const QString &sidecar);
 QString sidecarState(const QString &pdf, const QString &markdown, bool anyMarks);
 bool writeSidecar(const QString &pdf, const QString &markdown, bool anyMarks, QString *error);
 }

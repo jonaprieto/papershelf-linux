@@ -262,7 +262,7 @@ private slots:
         QCOMPARE(shelf.details("/shelf/a.pdf")["tags"].toStringList(), (QStringList{"machine learning", "Teoría"}));
         QCOMPARE(shelf.tags()[0].toMap(), (QVariantMap{{"name", "machine"}, {"count", 2}}));
         QCOMPARE(shelf.tags().last().toMap()["count"].toInt(), 0);
-        shelf.rename("/shelf/a.pdf", "/shelf/z.pdf");
+        shelf.rename({{"/shelf/a.pdf", "/shelf/z.pdf"}});
         QCOMPARE(shelf.details("/shelf/z.pdf")["tags"].toStringList().size(), 2);
     }
 

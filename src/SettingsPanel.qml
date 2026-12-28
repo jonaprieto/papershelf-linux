@@ -10,7 +10,7 @@ Panel {
     readonly property var panes: [
         { id: "reading", text: qsTr("Reading"), glyph: "book" }, { id: "library", text: qsTr("Library"), glyph: "folder" },
         { id: "highlighters", text: qsTr("Highlighters"), glyph: "pen" }, { id: "notes", text: qsTr("Marks and notes"), glyph: "notes" },
-        { id: "citations", text: qsTr("Citations"), glyph: "quote" }, { id: "ai", text: qsTr("AI"), glyph: "spark" }, { id: "passwords", text: qsTr("Passwords"), glyph: "alert" }, { id: "keyboard", text: qsTr("Keyboard"), glyph: "list" }
+        { id: "names", text: qsTr("File names"), glyph: "rename" }, { id: "citations", text: qsTr("Citations"), glyph: "quote" }, { id: "ai", text: qsTr("AI"), glyph: "spark" }, { id: "passwords", text: qsTr("Passwords"), glyph: "alert" }, { id: "keyboard", text: qsTr("Keyboard"), glyph: "list" }
     ]
 
     anchors.centerIn: Overlay.overlay
@@ -178,6 +178,38 @@ Panel {
                     Toggle { text: qsTr("Include the path of the PDF"); key: "notesShowPath" }
                     Toggle { text: qsTr("Include when each mark was made"); key: "notesShowTimes" }
                     Toggle { text: qsTr("Include each colour"); key: "notesShowColours" }
+                }
+                Page {
+                    PatternField { Layout.fillWidth: true }
+                    Heading { text: qsTr("With your papers") }
+                    Repeater {
+                        model: {
+                            const s = panel.settings
+                            const watched = [s.namePattern, s.nameLetters, s.nameSeparator, s.nameNoSymbols, s.nameNoAccents, s.nameAscii, s.nameNoArticles, s.nameLongest, s.nameFolderDate, s.nameMetadataDate, s.nameFileDate]
+                            return panel.pane === "names" && watched ? backend.renames.sample(3) : []
+                        }
+                        delegate: ColumnLayout {
+                            id: sample
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Label { objectName: "sample"; Layout.fillWidth: true; text: sample.modelData.name; elide: Text.ElideMiddle; font.pixelSize: 13 }
+                            Label { Layout.fillWidth: true; Layout.bottomMargin: 4; text: sample.modelData.was; elide: Text.ElideMiddle; font.pixelSize: 11; opacity: 0.55 }
+                        }
+                    }
+                    Btn { text: qsTr("Rename the papers listed"); onClicked: { panel.close(); win.run("renameListed") } }
+                    Heading { text: qsTr("Look") }
+                    Line { text: qsTr("Letters"); Choice { model: [{ id: "lower", text: qsTr("lower case") }, { id: "keep", text: qsTr("As they are") }, { id: "upper", text: qsTr("UPPER CASE") }]; value: panel.settings.nameLetters; onPicked: id => panel.settings.nameLetters = id } }
+                    Line { text: qsTr("Between words"); Choice { model: [{ id: "keep", text: qsTr("- or _") }, { id: "dash", text: "-" }, { id: "underscore", text: "_" }, { id: "space", text: qsTr("Space") }]; value: panel.settings.nameSeparator; onPicked: id => panel.settings.nameSeparator = id } }
+                    Toggle { text: qsTr("Leave out symbols"); detail: qsTr("Keeps letters and numbers only."); key: "nameNoSymbols" }
+                    Toggle { text: qsTr("Leave out accents"); key: "nameNoAccents" }
+                    Toggle { text: qsTr("Plain ASCII only"); detail: qsTr("Letters outside it become a break."); key: "nameAscii" }
+                    Toggle { text: qsTr("Leave out a first article"); detail: qsTr("The, el, la, le, der and the like."); key: "nameNoArticles" }
+                    Number { text: qsTr("Longest name, in characters"); detail: qsTr("0 sets no limit. Names are cut between words."); key: "nameLongest"; step: 10 }
+                    Heading { text: qsTr("When the name has no date") }
+                    Toggle { text: qsTr("Use the folder's"); key: "nameFolderDate" }
+                    Toggle { text: qsTr("Use the year in the PDF"); detail: qsTr("Often the year the file was made, not the paper's."); key: "nameMetadataDate" }
+                    Toggle { text: qsTr("Use the day the file changed"); key: "nameFileDate" }
                 }
                 Page {
                     Heading { text: qsTr("New entries") }

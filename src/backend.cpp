@@ -75,7 +75,7 @@ Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
                   [this](const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &)> &source, const Citations::Then &then) {
                       consult(path, pages, limit, question, source, then);
                   }),
-      m_picker(picker) {
+      m_renames(m_library, m_settings, m_shelf), m_picker(picker) {
     m_shelf.setSort(m_settings.value("sortOrder").toString(), m_settings.value("sortDescending").toBool());
     m_shelf.setRecentDays(m_settings.value("recentDays").toInt());
     m_shelf.setRoots(m_settings.value("sources").toStringList(), {});
@@ -153,23 +153,25 @@ Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
         nameTabs();
     });
     connect(m_indexer, &Indexer::removed, &m_shelf, &Shelf::remove);
-    connect(m_indexer, &Indexer::moved, this, [this](const QString &from, const QString &to) {
-        m_shelf.rename(from, to);
-        for (int i = 0; i < m_tabs.size(); ++i) {
-            auto *old = qobject_cast<Document *>(m_tabs[i]);
-            if (old->path() != from)
-                continue;
-            const int page = old->page();
-            Document *next = makeDocument(to);
-            m_tabs[i] = next;
-            retire(old);
-            const bool shown = std::ranges::count(m_shown, old) > 0;
-            std::ranges::replace(m_shown, old, next);
-            if (shown && m_current >= 0)
-                next->start(page);
-            emit tabsChanged();
-            emit currentChanged();
-        }
+    connect(m_indexer, &Indexer::moved, this, &Backend::follow);
+    connect(m_indexer, &Indexer::renamed, &m_renames, &Renames::finished);
+    connect(m_indexer, &Indexer::trashed, this, [this](int done, const QStringList &problems) {
+        emit message(problems.isEmpty() ? tr("%Ln papers are in the trash.", "", done) : tr("Not everything went to the trash. %1").arg(problems.first()));
+    });
+    connect(&m_renames, &Renames::message, this, &Backend::message);
+    connect(&m_renames, &Renames::wanted, this, [this](const QList<Move> &moves) {
+        QStringList paths;
+        for (const Move &move : moves)
+            paths.append(move.from);
+        settle(paths);
+        m_indexer->interrupt([this, moves] { m_indexer->moveFiles(moves); });
+    });
+    connect(&m_renames, &Renames::undoWanted, this, [this] {
+        QStringList paths;
+        for (const Move &move : m_library.lastMoves())
+            paths.append(move.from);
+        settle(paths);
+        m_indexer->interrupt([this] { m_indexer->undoMoves(); });
     });
     connect(m_indexer, &Indexer::sourcesMissing, this, [this](const QStringList &roots) {
         m_missing = roots;
@@ -561,6 +563,39 @@ void Backend::retire(Document *document) {
     if (m_noteTimers.take(document)->isActive())
         writeSidecar(document);
     document->deleteLater();
+}
+
+void Backend::settle(const QStringList &paths) {
+    for (QObject *tab : std::as_const(m_tabs))
+        if (auto *document = qobject_cast<Document *>(tab); paths.contains(document->path()))
+            document->finish();
+}
+
+void Backend::follow(const QList<Move> &moves) {
+    QHash<QString, QString> places;
+    for (const Move &move : moves)
+        places.insert(move.from, move.to);
+    m_shelf.rename(moves);
+    bool open = false;
+    for (QObject *tab : std::as_const(m_tabs)) {
+        auto *document = qobject_cast<Document *>(tab);
+        if (const QString place = places.value(document->path()); !place.isEmpty()) {
+            document->setPath(place);
+            open = true;
+        }
+    }
+    if (!open)
+        return;
+    nameTabs();
+    rememberTabs();
+    checkNotes();
+}
+
+void Backend::trash(const QString &path) {
+    for (int index = int(m_tabs.size()) - 1; index >= 0; --index)
+        if (qobject_cast<Document *>(m_tabs[index])->path() == path)
+            closeTab(index);
+    m_indexer->interrupt([this, path] { m_indexer->trashFiles({path}, {}); });
 }
 
 void Backend::closeTab(int index) {

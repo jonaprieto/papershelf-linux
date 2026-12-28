@@ -9,6 +9,8 @@
 
 #include <functional>
 
+#include "files.h"
+
 struct sqlite3;
 struct sqlite3_stmt;
 
@@ -30,6 +32,7 @@ struct Paper {
     bool locked = false;
     bool unreadable = false;
     bool indexed = false;
+    bool edited = false;
 
     QString fileName() const;
     QString folder() const;
@@ -80,6 +83,10 @@ public:
     bool saveFacts(const Paper &paper);
     bool forgetFile(const QString &path);
     bool moveFile(const QString &from, const QString &to);
+    QStringList moveFiles(const QList<Move> &moves, QList<Move> *done, bool keepLog = true);
+    QList<Move> lastMoves();
+    bool forgetLastMoves();
+    bool inherit(const QString &keeper, const QString &spare);
 
     bool saveText(const QString &documentId, const QString &markdown);
     QString textOf(const QString &path, qsizetype limit);

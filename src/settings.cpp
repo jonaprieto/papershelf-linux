@@ -19,6 +19,8 @@ const QHash<QString, QStringList> choices{
     {"bibStandard", {"biblatex", "classic"}},
     {"bibOrder", {"alphabetical", "folder"}},
     {"bibDelimiter", {"braces", "quotes"}},
+    {"nameLetters", {"lower", "upper", "keep"}},
+    {"nameSeparator", {"keep", "dash", "underscore", "space"}},
     {"aiAgent", {"default", "claude", "codex", "pi", "local"}},
 };
 
@@ -26,7 +28,7 @@ const QHash<QString, QPair<double, double>> ranges{
     {"coverWidth", {110, 320}},   {"sidebarWidth", {160, 480}}, {"notesWidth", {240, 640}}, {"contentsWidth", {160, 480}},
     {"pageGap", {0, 48}},         {"recentDays", {1, 365}},     {"aiTimeout", {15, 900}},   {"aiTextLimit", {2000, 400000}},
     {"renderThreads", {1, 8}},    {"bibLineWidth", {0, 200}},  {"bibIndent", {0, 8}},
-    {"splitShare", {20, 80}},
+    {"splitShare", {20, 80}},     {"nameLongest", {0, 230}},
 };
 
 }
@@ -89,6 +91,19 @@ const QVariantMap &Settings::defaults() {
         {"bibDropAllCaps", false},
         {"bibOmitFile", true},
         {"bibCompleteOnly", false},
+
+        {"namePattern", "[date]-[name]"},
+        {"nameLetters", "lower"},
+        {"nameSeparator", "keep"},
+        {"nameNoSymbols", false},
+        {"nameNoAccents", false},
+        {"nameAscii", false},
+        {"nameNoArticles", false},
+        {"nameLongest", 0},
+        {"nameFolderDate", true},
+        {"nameMetadataDate", true},
+        {"nameFileDate", false},
+        {"agentsRename", false},
 
         {"shortcuts", QVariantMap()},
 

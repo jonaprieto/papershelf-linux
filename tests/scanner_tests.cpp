@@ -128,6 +128,67 @@ private slots:
         }
     }
 
+    void renamingAsksForNoSecondReading() {
+        QTemporaryDir dir;
+        const QString root = QDir(dir.path()).canonicalPath() + "/shelf";
+        pdf(root + "/one.pdf", "One", "alpha");
+        pdf(root + "/two.pdf", "Two", "beta");
+        Indexer indexer(dir.filePath("l.sqlite"));
+        indexer.start();
+        indexer.setSources({root}, true, true, true);
+        Library library(dir.filePath("l.sqlite"));
+        QTRY_COMPARE(library.textCount(), 2);
+        const qint64 added = library.papers()[0].added;
+        QVERIFY(library.saveReadingPage(root + "/one.pdf", 1, 1));
+        QSignalSpy updated(&indexer, &Indexer::updated);
+        QSignalSpy moved(&indexer, &Indexer::moved);
+        QSignalSpy progress(&indexer, &Indexer::progress);
+        indexer.interrupt([&] { indexer.moveFiles({{root + "/one.pdf", root + "/2001-uno.pdf"}}); });
+        QTRY_COMPARE(updated.size(), 1);
+        QCOMPARE(moved.size(), 1);
+        QCOMPARE(updated[0][0].value<QList<Paper>>().first().year, 2001);
+        QCOMPARE(updated[0][0].value<QList<Paper>>().first().added, added);
+        QVERIFY(QFile::rename(root + "/two.pdf", root + "/dos.pdf"));
+        QTRY_COMPARE(moved.size(), 2);
+        QTest::qWait(700);
+        QCOMPARE(updated.size(), 1);
+        for (const QVariantList &step : std::as_const(progress))
+            QVERIFY(step[0] != "read" && step[0] != "text");
+        QCOMPARE(library.pathsMatchingText("alpha"), QStringList{root + "/2001-uno.pdf"});
+        QCOMPARE(library.pathsMatchingText("beta"), QStringList{root + "/dos.pdf"});
+        QCOMPARE(library.readingPage(root + "/2001-uno.pdf"), 1);
+        indexer.interrupt([&] { indexer.undoMoves(); });
+        QTRY_VERIFY(QFile::exists(root + "/one.pdf"));
+        QTRY_COMPARE(library.lastMoves().size(), 0);
+        QCOMPARE(library.papers().size(), 2);
+    }
+
+    void renamingDoesNotWaitForAWholeReading() {
+        QTemporaryDir dir;
+        const QString root = QDir(dir.path()).canonicalPath() + "/shelf";
+        for (int i = 0; i < 300; ++i)
+            pdf(root + QStringLiteral("/%1.pdf").arg(i));
+        QThread thread;
+        Indexer indexer(dir.filePath("l.sqlite"));
+        indexer.moveToThread(&thread);
+        QStringList order;
+        connect(&indexer, &Indexer::updated, &indexer, [&](const QList<Paper> &papers) { order.append(QString::number(papers.size())); });
+        connect(&indexer, &Indexer::moved, &indexer, [&] { order.append("moved"); });
+        bool asked = false;
+        connect(&indexer, &Indexer::progress, &indexer, [&](const QString &stage, int done) {
+            if (stage == "read" && done == 64 && !std::exchange(asked, true))
+                indexer.interrupt([&] { indexer.moveFiles({{root + "/299.pdf", root + "/last.pdf"}}); });
+        });
+        thread.start();
+        QMetaObject::invokeMethod(&indexer, &Indexer::start);
+        QMetaObject::invokeMethod(&indexer, &Indexer::setSources, QStringList{root}, true, false, false);
+        Library library(dir.filePath("l.sqlite"));
+        QTRY_COMPARE(library.papers().size(), 300);
+        thread.quit();
+        thread.wait();
+        QCOMPARE(order.mid(0, 2), (QStringList{"64", "moved"}));
+    }
+
     void anUnpluggedSourceKeepsItsPapers() {
         QTemporaryDir dir;
         const QString root = QDir(dir.path()).canonicalPath() + "/drive";

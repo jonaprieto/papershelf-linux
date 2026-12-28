@@ -69,6 +69,12 @@ void DocumentWorker::watch(bool on) {
     connect(m_watcher.get(), &QFileSystemWatcher::directoryChanged, m_settle.get(), qOverload<>(&QTimer::start));
 }
 
+void DocumentWorker::follow(const QString &path) {
+    m_path = path;
+    if (m_watcher)
+        watch(true);
+}
+
 void DocumentWorker::check() {
     if (!QFileInfo::exists(m_path))
         return;
@@ -247,6 +253,17 @@ void Document::start(int page) {
     m_thread.start();
     QMetaObject::invokeMethod(m_worker, &DocumentWorker::open);
     QMetaObject::invokeMethod(m_worker, &DocumentWorker::watch, m_settings.value("reloadChanged").toBool());
+}
+
+void Document::setPath(const QString &path) {
+    const bool named = m_title == QFileInfo(m_path).completeBaseName();
+    m_path = path;
+    QMetaObject::invokeMethod(m_worker, &DocumentWorker::follow, path);
+    if (named)
+        setTitle(QFileInfo(path).completeBaseName());
+    ++m_revision;
+    emit pathChanged();
+    emit loaded();
 }
 
 void Document::finish() {
