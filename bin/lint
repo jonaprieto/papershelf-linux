@@ -14,7 +14,7 @@ clang-format --dry-run --Werror src/*.{cpp,h} tests/*.{cpp,h}
 for file in src/*.qml; do
   "$qt/qmlformat" "$file" | diff -u "$file" - || { echo "Run bin/lint --fix"; exit 1; }
 done
-"$qt/qmllint" --max-warnings 0 --unqualified disable src/*.qml
+"$qt/qmllint" --max-warnings 0 --unqualified disable -i src/qmldir src/*.qml
 desktop-file-validate share/*.desktop
 for script in bin/*; do bash -n "$script"; done
 echo "Lint passed."

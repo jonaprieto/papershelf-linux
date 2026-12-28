@@ -141,7 +141,7 @@ Panel {
             objectName: "paletteField"
             Layout.fillWidth: true
             implicitHeight: 40
-            font.pixelSize: 15
+            font.pixelSize: Look.field
             hint: backend.tabs.current !== null ? qsTr("Papers and commands.  : page   / find   # tags   > commands only") : qsTr("Papers and commands.  # tags   > commands only")
             onTextEdited: {
                 list.currentIndex = 0;
@@ -169,10 +169,9 @@ Panel {
                 height: 34
                 focusPolicy: Qt.NoFocus
                 onClicked: panel.choose(index)
-                background: Rectangle {
-                    radius: Math.min(4, theme.radius)
-                    color: row.ListView.isCurrentItem ? theme.accent : theme.foreground
-                    opacity: row.ListView.isCurrentItem ? 0.18 : row.hovered ? 0.06 : 0
+                background: RowBack {
+                    current: row.ListView.isCurrentItem
+                    hovered: row.hovered
                 }
                 contentItem: RowLayout {
                     spacing: 8
@@ -180,7 +179,7 @@ Panel {
                         Layout.leftMargin: 6
                         Layout.preferredWidth: 15
                         Layout.preferredHeight: 15
-                        opacity: 0.6
+                        opacity: Look.muted
                         name: row.modelData.kind === "paper" ? "book" : row.modelData.kind === "command" ? "chevron" : "search"
                     }
                     Label {
@@ -188,15 +187,15 @@ Panel {
                         text: row.modelData.text
                         textFormat: row.modelData.kind === "passage" ? Text.StyledText : Text.PlainText
                         elide: Text.ElideRight
-                        font.pixelSize: 13
+                        font.pixelSize: Look.body
                     }
                     Label {
                         Layout.rightMargin: 8
                         Layout.maximumWidth: row.width * 0.4
                         text: row.modelData.detail
                         elide: Text.ElideRight
-                        font.pixelSize: 11
-                        opacity: 0.55
+                        font.pixelSize: Look.small
+                        opacity: Look.muted
                     }
                 }
             }
@@ -206,8 +205,8 @@ Panel {
             Layout.margins: 8
             visible: panel.rows.length === 0
             text: qsTr("Nothing matches")
-            opacity: 0.6
-            font.pixelSize: 13
+            opacity: Look.muted
+            font.pixelSize: Look.body
         }
     }
 }

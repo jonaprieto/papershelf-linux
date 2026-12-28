@@ -25,35 +25,14 @@ Panel {
         LayoutMirroring.enabled: panel.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        RowLayout {
-            Layout.fillWidth: true
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Bibliography")
-                font.pixelSize: 17
-                font.bold: true
-                elide: Text.ElideRight
-            }
-            IconBtn {
-                glyph: "gear"
-                tip: qsTr("Citation settings")
-                onClicked: {
-                    panel.close();
-                    win.openSettings("citations");
-                }
-            }
-            IconBtn {
-                glyph: "close"
-                tip: qsTr("Close")
-                onClicked: panel.close()
-            }
+        PanelTitle {
+            text: qsTr("Bibliography")
+            settingsPane: "citations"
+            settingsTip: qsTr("Citation settings")
+            onClosed: panel.close()
         }
-        Label {
+        Hint {
             objectName: "bibliographyTally"
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            font.pixelSize: 12
-            opacity: 0.65
             text: qsTr("%Ln citations of the papers the library shows now.", "", panel.citations.count) + (panel.citations.incomplete > 0 ? " " + qsTr("%Ln are incomplete.", "", panel.citations.incomplete) : "")
         }
         Flow {
@@ -91,7 +70,7 @@ Panel {
                 implicitHeight: 30
                 focusPolicy: Qt.NoFocus
                 text: qsTr("Only complete ones")
-                font.pixelSize: 12
+                font.pixelSize: Look.text
                 checked: panel.settings.bibCompleteOnly
                 onToggled: panel.settings.bibCompleteOnly = checked
             }
@@ -122,7 +101,7 @@ Panel {
                 required property bool kept
                 width: ListView.view.width
                 height: column.implicitHeight + 16
-                radius: Math.min(4, theme.radius)
+                radius: Look.corner
                 color: ListView.isCurrentItem ? theme.raised : theme.sunken
 
                 ColumnLayout {
@@ -136,14 +115,14 @@ Panel {
                         Label {
                             Layout.fillWidth: true
                             text: row.title
-                            font.pixelSize: 12
+                            font.pixelSize: Look.text
                             elide: Text.ElideRight
-                            opacity: 0.8
+                            opacity: Look.soft
                         }
                         Label {
                             visible: text !== ""
                             text: !row.parsed ? qsTr("Does not read as BibTeX") : row.missing.length > 0 ? qsTr("Missing: %1").arg(row.missing.join(", ")) : row.kept ? qsTr("Kept") : ""
-                            font.pixelSize: 11
+                            font.pixelSize: Look.small
                             color: row.parsed && row.missing.length === 0 ? theme.foreground : theme.colors.orange || theme.accent
                             opacity: row.parsed && row.missing.length === 0 ? 0.55 : 1
                         }
@@ -182,8 +161,8 @@ Panel {
             }
             Label {
                 text: qsTr("%1 of %2").arg(panel.citations.done).arg(panel.citations.total)
-                font.pixelSize: 12
-                opacity: 0.7
+                font.pixelSize: Look.text
+                opacity: Look.soft
             }
             Btn {
                 text: qsTr("Stop")

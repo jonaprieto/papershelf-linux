@@ -61,14 +61,14 @@ Panel {
         Label {
             Layout.fillWidth: true
             text: qsTr("Tags of this paper")
-            font.pixelSize: 17
+            font.pixelSize: Look.title
             font.bold: true
         }
         Label {
             Layout.fillWidth: true
             text: panel.paper.title || backend.shortPath(panel.path)
-            font.pixelSize: 12
-            opacity: 0.6
+            font.pixelSize: Look.text
+            opacity: Look.muted
             elide: Text.ElideRight
         }
         Flow {
@@ -121,10 +121,9 @@ Panel {
                 focusPolicy: Qt.NoFocus
                 Accessible.name: modelData.name
                 onClicked: panel.add([modelData.name])
-                background: Rectangle {
-                    radius: Math.min(4, theme.radius)
-                    color: row.ListView.isCurrentItem ? theme.accent : theme.foreground
-                    opacity: row.ListView.isCurrentItem ? 0.18 : row.hovered ? 0.06 : 0
+                background: RowBack {
+                    current: row.ListView.isCurrentItem
+                    hovered: row.hovered
                 }
                 contentItem: RowLayout {
                     spacing: 8
@@ -139,14 +138,14 @@ Panel {
                         Layout.fillWidth: true
                         text: row.modelData.fresh ? qsTr("New tag “%1”").arg(row.modelData.name) : row.modelData.name
                         elide: Text.ElideRight
-                        font.pixelSize: 13
+                        font.pixelSize: Look.body
                     }
                     Label {
                         Layout.rightMargin: 8
                         visible: row.modelData.tally > 0
                         text: row.modelData.tally.toLocaleString(Qt.locale(), 'f', 0)
-                        font.pixelSize: 11
-                        opacity: 0.55
+                        font.pixelSize: Look.small
+                        opacity: Look.muted
                     }
                 }
             }
@@ -159,8 +158,8 @@ Panel {
                 height: 26
                 verticalAlignment: Text.AlignVCenter
                 text: qsTr("Suggested:")
-                font.pixelSize: 12
-                opacity: 0.6
+                font.pixelSize: Look.text
+                opacity: Look.muted
             }
             Repeater {
                 model: panel.offered

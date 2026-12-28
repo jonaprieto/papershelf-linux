@@ -74,9 +74,9 @@ ColumnLayout {
                 visible: row.heads
                 Layout.topMargin: 10
                 text: row.modelData.group
-                font.pixelSize: 11
+                font.pixelSize: Look.small
                 font.bold: true
-                opacity: 0.55
+                opacity: Look.muted
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -85,7 +85,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: row.modelData.title
                     elide: Text.ElideRight
-                    font.pixelSize: 13
+                    font.pixelSize: Look.body
                 }
                 IconBtn {
                     visible: keys.editable && row.modelData.changed
@@ -118,13 +118,13 @@ ColumnLayout {
                     background: Rectangle {
                         color: theme.sunken
                         border.color: row.recordingHere ? theme.accent : theme.line
-                        radius: Math.min(4, theme.radius)
+                        radius: Look.corner
                     }
                     contentItem: Label {
                         id: capLabel
                         text: row.recordingHere ? (keys.wanted !== "" ? keys.wanted : qsTr("Press a key")) : row.modelData.keys !== "" ? row.modelData.keys : qsTr("None")
                         opacity: row.modelData.keys !== "" || row.recordingHere ? 1 : 0.4
-                        font.pixelSize: 11
+                        font.pixelSize: Look.small
                         font.family: "monospace"
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -137,7 +137,7 @@ ColumnLayout {
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    font.pixelSize: 12
+                    font.pixelSize: Look.text
                     color: theme.colors.orange || theme.accent
                     text: visible ? qsTr("%1 already does: %2").arg(keys.wanted).arg(backend.commands.titleOf(backend.commands.holderOf(keys.wanted, row.modelData.id))) : ""
                 }

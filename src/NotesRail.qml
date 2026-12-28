@@ -206,7 +206,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
                 text: rail.ready ? qsTr("%Ln marks", "", rail.doc.marks.length) + " · " + qsTr("%Ln notes", "", rail.doc.marks.filter(mark => mark.note !== "" || mark.replies.length > 0).length) : ""
-                font.pixelSize: 13
+                font.pixelSize: Look.body
                 font.bold: true
                 elide: Text.ElideRight
             }
@@ -261,7 +261,7 @@ Rectangle {
                             }
                             Label {
                                 text: (chip.modelData.meaning || qsTr("Highlight")) + "  " + rail.doc.marks.filter(mark => mark.styleId === chip.modelData.id).length
-                                font.pixelSize: 11
+                                font.pixelSize: Look.small
                             }
                         }
                     }
@@ -382,20 +382,20 @@ Rectangle {
                         Label {
                             Layout.fillWidth: true
                             text: card.modelData.meaning !== "" ? card.modelData.meaning : card.modelData.type === "Highlight" ? qsTr("Highlight") : qsTr("Note")
-                            font.pixelSize: 11
+                            font.pixelSize: Look.small
                             font.bold: true
                             elide: Text.ElideRight
                         }
                         Label {
                             text: (card.index + 1) + "/" + rail.marks.length
-                            font.pixelSize: 10
-                            opacity: 0.45
+                            font.pixelSize: Look.tiny
+                            opacity: Look.faint
                         }
                         Label {
                             text: "#" + card.modelData.shortId
-                            font.pixelSize: 10
+                            font.pixelSize: Look.tiny
                             font.family: "monospace"
-                            opacity: 0.45
+                            opacity: Look.faint
                             TapHandler {
                                 onTapped: backend.copy("#" + card.modelData.shortId)
                             }
@@ -409,9 +409,9 @@ Rectangle {
                         wrapMode: Text.Wrap
                         maximumLineCount: card.current ? 40 : 4
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: Look.text
                         font.italic: true
-                        opacity: 0.75
+                        opacity: Look.soft
                     }
                     Label {
                         Layout.fillWidth: true
@@ -419,7 +419,7 @@ Rectangle {
                         text: card.modelData.note
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
-                        font.pixelSize: 13
+                        font.pixelSize: Look.body
                     }
                     Repeater {
                         model: card.modelData.replies
@@ -435,8 +435,8 @@ Rectangle {
                                 Label {
                                     Layout.fillWidth: true
                                     text: (reply.modelData.author || qsTr("Reply")) + "  " + reply.modelData.when
-                                    font.pixelSize: 10
-                                    opacity: 0.5
+                                    font.pixelSize: Look.tiny
+                                    opacity: Look.faint
                                     elide: Text.ElideRight
                                 }
                                 IconBtn {
@@ -454,7 +454,7 @@ Rectangle {
                                 text: reply.modelData.text
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
-                                font.pixelSize: 12
+                                font.pixelSize: Look.text
                             }
                         }
                     }
@@ -495,8 +495,8 @@ Rectangle {
                                 Label {
                                     Layout.fillWidth: true
                                     text: qsTr("Ctrl+Enter saves")
-                                    font.pixelSize: 10
-                                    opacity: 0.5
+                                    font.pixelSize: Look.tiny
+                                    opacity: Look.faint
                                     elide: Text.ElideRight
                                 }
                                 Btn {
@@ -580,8 +580,8 @@ Rectangle {
                     }
                     Label {
                         Layout.fillWidth: true
-                        font.pixelSize: 10
-                        opacity: 0.5
+                        font.pixelSize: Look.tiny
+                        opacity: Look.faint
                         elide: Text.ElideRight
                         text: translator.language && [qsTr("p. %1").arg(card.modelData.label), card.modelData.mine ? "" : card.modelData.author, isNaN(card.modelData.modified) ? "" : card.modelData.modified.toLocaleString(Qt.locale(), Locale.ShortFormat)].filter(text => text !== "").join(" · ")
                     }
@@ -595,8 +595,8 @@ Rectangle {
                 text: rail.doc && rail.doc.marks.length > 0 ? qsTr("No note matches.") : rail.doc && rail.doc.whyNoMarks !== "" ? rail.doc.whyNoMarks : qsTr("Select text in the page, then pick a colour or press a number.")
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                opacity: 0.6
-                font.pixelSize: 12
+                opacity: Look.muted
+                font.pixelSize: Look.text
             }
         }
 
@@ -677,8 +677,8 @@ Rectangle {
                 Label {
                     objectName: "notesState"
                     Layout.fillWidth: true
-                    font.pixelSize: 11
-                    opacity: 0.75
+                    font.pixelSize: Look.small
+                    opacity: Look.soft
                     elide: Text.ElideRight
                     text: ({
                             "synced": qsTr("Notes file up to date"),

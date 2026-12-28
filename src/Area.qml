@@ -12,7 +12,7 @@ TextArea {
     rightPadding: 10
     topInset: 0
     bottomInset: 0
-    font.pixelSize: 13
+    font.pixelSize: Look.body
     wrapMode: TextArea.Wrap
     selectByMouse: true
     Accessible.name: hint
@@ -34,7 +34,7 @@ TextArea {
         visible: area.text === "" && area.preeditText === ""
         text: area.hint
         font: area.font
-        opacity: 0.5
+        opacity: Look.faint
         wrapMode: Text.Wrap
     }
 }

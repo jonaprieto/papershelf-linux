@@ -32,8 +32,8 @@ ColumnLayout {
                 Label {
                     Layout.preferredWidth: 14
                     text: row.index < 9 ? row.index + 1 : ""
-                    font.pixelSize: 11
-                    opacity: 0.5
+                    font.pixelSize: Look.small
+                    opacity: Look.faint
                     horizontalAlignment: Text.AlignHCenter
                 }
                 AbstractButton {

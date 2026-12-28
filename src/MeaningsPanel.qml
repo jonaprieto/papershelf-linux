@@ -21,7 +21,7 @@ Panel {
         Label {
             Layout.fillWidth: true
             text: qsTr("What the colours mean here")
-            font.pixelSize: 17
+            font.pixelSize: Look.title
             font.bold: true
             wrapMode: Text.Wrap
         }
@@ -43,12 +43,8 @@ Panel {
             value: panel.level
             onPicked: id => panel.level = id
         }
-        Label {
-            Layout.fillWidth: true
+        Hint {
             text: panel.level === "library" ? qsTr("The colours for every paper that doesn't say otherwise.") : panel.level === "folder" ? qsTr("Applies to %1 and the folders inside it.").arg(backend.shortPath(panel.scope.substring(7))) : qsTr("Applies to this paper only. Marks already made keep their colour.")
-            wrapMode: Text.Wrap
-            font.pixelSize: 12
-            opacity: 0.65
         }
         StylesEditor {
             Layout.fillWidth: true

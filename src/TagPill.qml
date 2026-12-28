@@ -20,7 +20,7 @@ AbstractButton {
     Accessible.name: name
 
     background: Rectangle {
-        radius: Math.min(4, theme.radius)
+        radius: Look.corner
         color: pill.small ? theme.background : pill.chosen ? theme.accent : pill.hovered ? theme.raised : theme.sunken
         border.color: pill.small ? pill.tint : theme.line
         opacity: pill.chosen ? 0.35 : 1
@@ -44,14 +44,14 @@ AbstractButton {
                 width: Math.min(implicitWidth, Math.max(12, pill.widest - pill.around))
                 text: pill.name
                 elide: Text.ElideRight
-                font.pixelSize: pill.small ? 10 : 12
+                font.pixelSize: pill.small ? Look.tiny : Look.text
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: pill.tally >= 0
                 text: pill.tally.toLocaleString(Qt.locale(), 'f', 0)
-                font.pixelSize: 10
-                opacity: 0.55
+                font.pixelSize: Look.tiny
+                opacity: Look.muted
             }
             Glyph {
                 anchors.verticalCenter: parent.verticalCenter
@@ -59,7 +59,7 @@ AbstractButton {
                 name: pill.glyph
                 width: 11
                 height: 11
-                opacity: 0.7
+                opacity: Look.soft
             }
         }
     }

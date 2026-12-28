@@ -85,8 +85,8 @@ Item {
                 }
                 Label {
                     text: pane.ready ? qsTr("of %1").arg(pane.doc.pageCount) : ""
-                    font.pixelSize: 12
-                    opacity: 0.6
+                    font.pixelSize: Look.text
+                    opacity: Look.muted
                     Layout.leftMargin: 4
                 }
                 Item {
@@ -102,8 +102,8 @@ Item {
                     Layout.preferredWidth: 42
                     horizontalAlignment: Text.AlignHCenter
                     text: qsTr("%1%").arg(Math.round(pane.active.ratio * 7200 / 96))
-                    font.pixelSize: 12
-                    opacity: 0.7
+                    font.pixelSize: Look.text
+                    opacity: Look.soft
                     visible: pane.width > 620
                 }
                 IconBtn {

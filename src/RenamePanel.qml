@@ -45,7 +45,7 @@ Panel {
     }
 
     component Problem: Label {
-        font.pixelSize: 11
+        font.pixelSize: Look.small
         color: theme.colors.orange || theme.accent
         elide: Text.ElideRight
     }
@@ -55,28 +55,11 @@ Panel {
         LayoutMirroring.enabled: panel.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        RowLayout {
-            Layout.fillWidth: true
-            Label {
-                Layout.fillWidth: true
-                text: panel.single ? qsTr("Rename this paper") : qsTr("Rename the papers listed")
-                font.pixelSize: 17
-                font.bold: true
-                elide: Text.ElideRight
-            }
-            IconBtn {
-                glyph: "gear"
-                tip: qsTr("Naming settings")
-                onClicked: {
-                    panel.close();
-                    win.openSettings("names");
-                }
-            }
-            IconBtn {
-                glyph: "close"
-                tip: qsTr("Close")
-                onClicked: panel.close()
-            }
+        PanelTitle {
+            text: panel.single ? qsTr("Rename this paper") : qsTr("Rename the papers listed")
+            settingsPane: "names"
+            settingsTip: qsTr("Naming settings")
+            onClosed: panel.close()
         }
         FocusScope {
             id: pattern
@@ -95,12 +78,8 @@ Panel {
         RowLayout {
             Layout.fillWidth: true
             visible: !panel.single
-            Label {
+            Hint {
                 objectName: "renameTally"
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                opacity: 0.65
                 text: panel.renames.count === 0 && !panel.renames.working ? qsTr("All %Ln names already follow the pattern.", "", panel.renames.looked) : qsTr("%Ln names would change", "", panel.renames.count) + " · " + qsTr("%Ln papers looked at", "", panel.renames.looked)
             }
             BusyIndicator {
@@ -174,7 +153,7 @@ Panel {
                 }
                 width: ListView.view.width
                 height: 50
-                radius: Math.min(4, theme.radius)
+                radius: Look.corner
                 color: ListView.isCurrentItem ? theme.raised : theme.sunken
                 onEditedChanged: if (edited) {
                     field.text = name;
@@ -206,14 +185,14 @@ Panel {
                         Accessible.checked: row.chosen
                         onClicked: panel.renames.choose(row.index, !row.chosen)
                         background: Rectangle {
-                            radius: Math.min(4, theme.radius)
+                            radius: Look.corner
                             color: row.chosen ? theme.accent : "transparent"
                             border.color: row.chosen ? theme.accent : theme.line
                         }
                         contentItem: Label {
                             text: row.chosen ? "✓" : ""
                             color: theme.accentForeground
-                            font.pixelSize: 13
+                            font.pixelSize: Look.body
                             font.bold: true
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
@@ -227,7 +206,7 @@ Panel {
                             visible: !row.edited
                             text: row.name
                             elide: Text.ElideMiddle
-                            font.pixelSize: 13
+                            font.pixelSize: Look.body
                             opacity: row.chosen ? 1 : 0.5
                             horizontalAlignment: Text.AlignLeft
                         }
@@ -257,8 +236,8 @@ Panel {
                                 Layout.fillWidth: true
                                 text: row.was
                                 elide: Text.ElideMiddle
-                                font.pixelSize: 11
-                                opacity: 0.55
+                                font.pixelSize: Look.small
+                                opacity: Look.muted
                                 horizontalAlignment: Text.AlignLeft
                             }
                             Problem {
@@ -272,8 +251,8 @@ Panel {
                         Layout.preferredWidth: 220
                         text: backend.shortPath(row.folder)
                         elide: Text.ElideMiddle
-                        font.pixelSize: 11
-                        opacity: 0.55
+                        font.pixelSize: Look.small
+                        opacity: Look.muted
                     }
                 }
             }

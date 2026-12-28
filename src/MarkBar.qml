@@ -62,7 +62,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: bar.hintText
             color: theme.background
-            font.pixelSize: 12
+            font.pixelSize: Look.text
             font.bold: true
         }
     }
@@ -103,9 +103,9 @@ Rectangle {
                             anchors.centerIn: parent
                             visible: swatch.index < 9
                             text: swatch.index + 1
-                            font.pixelSize: 10
-                            color: "#202020"
-                            opacity: 0.7
+                            font.pixelSize: Look.tiny
+                            color: Look.inkOnMark
+                            opacity: Look.soft
                         }
                     }
                 }

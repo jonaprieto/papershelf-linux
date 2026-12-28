@@ -95,9 +95,10 @@ Rectangle {
                 focusPolicy: Qt.NoFocus
                 Accessible.name: modelData.title
                 onClicked: rail.pageChosen(modelData.page)
-                background: Rectangle {
-                    color: entry.index === outline.here ? theme.accent : theme.foreground
-                    opacity: entry.index === outline.here ? 0.16 : entry.hovered ? 0.07 : 0
+                background: RowBack {
+                    radius: 0
+                    current: entry.index === outline.here
+                    hovered: entry.hovered
                 }
                 contentItem: RowLayout {
                     Label {
@@ -105,14 +106,14 @@ Rectangle {
                         Layout.leftMargin: 6 + Math.min(entry.modelData.level, 6) * 12
                         text: entry.modelData.title
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: Look.text
                         font.bold: entry.modelData.level === 0
                     }
                     Label {
                         Layout.rightMargin: 8
                         text: entry.modelData.page >= 0 ? entry.modelData.label : ""
-                        font.pixelSize: 11
-                        opacity: 0.5
+                        font.pixelSize: Look.small
+                        opacity: Look.faint
                     }
                 }
             }
@@ -123,8 +124,8 @@ Rectangle {
                 text: qsTr("This paper has no outline.")
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                opacity: 0.6
-                font.pixelSize: 12
+                opacity: Look.muted
+                font.pixelSize: Look.text
             }
         }
 
@@ -174,8 +175,8 @@ Rectangle {
                         horizontalCenter: parent.horizontalCenter
                     }
                     text: rail.doc.pageLabel(thumb.index)
-                    font.pixelSize: 11
-                    opacity: 0.6
+                    font.pixelSize: Look.small
+                    opacity: Look.muted
                 }
                 TapHandler {
                     onTapped: rail.pageChosen(thumb.index)
@@ -218,7 +219,7 @@ Rectangle {
                         visible: !mark.editing
                         text: mark.modelData.label
                         elide: Text.ElideRight
-                        font.pixelSize: 12
+                        font.pixelSize: Look.text
                     }
                     Field {
                         Layout.fillWidth: true
@@ -237,8 +238,8 @@ Rectangle {
                     }
                     Label {
                         text: rail.ready ? rail.doc.pageLabel(mark.modelData.page) : ""
-                        font.pixelSize: 11
-                        opacity: 0.5
+                        font.pixelSize: Look.small
+                        opacity: Look.faint
                     }
                     IconBtn {
                         glyph: "close"
@@ -258,8 +259,8 @@ Rectangle {
                 text: qsTr("No bookmarks yet. %1 adds one here.").arg(backend.commands.keysOf("toggleBookmark"))
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                opacity: 0.6
-                font.pixelSize: 12
+                opacity: Look.muted
+                font.pixelSize: Look.text
             }
         }
 
@@ -302,8 +303,8 @@ Rectangle {
                 Label {
                     Layout.fillWidth: true
                     objectName: "findTally"
-                    font.pixelSize: 11
-                    opacity: 0.6
+                    font.pixelSize: Look.small
+                    opacity: Look.muted
                     text: !rail.ready || rail.doc.findText === "" ? "" : rail.doc.hits.length > 0 ? qsTr("%1 of %2").arg(rail.doc.hit + 1).arg(rail.doc.hits.length) : rail.doc.finding ? qsTr("Looking") : qsTr("Not found")
                 }
                 IconBtn {
@@ -360,16 +361,17 @@ Rectangle {
                     height: 46
                     focusPolicy: Qt.NoFocus
                     onClicked: rail.doc.goToHit(index)
-                    background: Rectangle {
-                        color: hit.ListView.isCurrentItem ? theme.accent : theme.foreground
-                        opacity: hit.ListView.isCurrentItem ? 0.16 : hit.hovered ? 0.07 : 0
+                    background: RowBack {
+                        radius: 0
+                        current: hit.ListView.isCurrentItem
+                        hovered: hit.hovered
                     }
                     contentItem: RowLayout {
                         Label {
                             Layout.fillWidth: true
                             Layout.leftMargin: 6
                             text: hit.modelData.snippet
-                            font.pixelSize: 11
+                            font.pixelSize: Look.small
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
@@ -377,8 +379,8 @@ Rectangle {
                         Label {
                             Layout.rightMargin: 6
                             text: hit.modelData.label
-                            font.pixelSize: 11
-                            opacity: 0.5
+                            font.pixelSize: Look.small
+                            opacity: Look.faint
                         }
                     }
                 }

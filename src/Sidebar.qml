@@ -25,10 +25,9 @@ Rectangle {
         implicitHeight: 30
         focusPolicy: Qt.NoFocus
         Accessible.name: text
-        background: Rectangle {
-            radius: Math.min(4, theme.radius)
-            color: entry.current ? theme.accent : theme.foreground
-            opacity: entry.current ? 0.18 : entry.hovered ? 0.07 : 0
+        background: RowBack {
+            current: entry.current
+            hovered: entry.hovered
         }
         contentItem: RowLayout {
             spacing: 6
@@ -43,7 +42,7 @@ Rectangle {
                     width: 12
                     height: 12
                     rotation: entry.open ? 90 : win.rightToLeft ? 180 : 0
-                    opacity: 0.6
+                    opacity: Look.muted
                 }
                 Glyph {
                     anchors.centerIn: parent
@@ -63,7 +62,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: entry.text
                 elide: Text.ElideRight
-                font.pixelSize: 13
+                font.pixelSize: Look.body
                 opacity: entry.lost ? 0.5 : 1
             }
             Glyph {
@@ -77,16 +76,16 @@ Rectangle {
                 Layout.rightMargin: 6
                 text: entry.tally.toLocaleString(Qt.locale(), 'f', 0)
                 visible: entry.tally > 0
-                font.pixelSize: 11
-                opacity: 0.55
+                font.pixelSize: Look.small
+                opacity: Look.muted
             }
         }
     }
 
     component Heading: Label {
-        font.pixelSize: 11
+        font.pixelSize: Look.small
         font.bold: true
-        opacity: 0.55
+        opacity: Look.muted
         elide: Text.ElideRight
     }
 
@@ -302,8 +301,8 @@ Rectangle {
             spacing: 4
             Label {
                 Layout.fillWidth: true
-                font.pixelSize: 11
-                opacity: 0.7
+                font.pixelSize: Look.small
+                opacity: Look.soft
                 elide: Text.ElideRight
                 text: backend.stage === "scan" ? qsTr("Reading the folders") : backend.stage === "read" ? qsTr("Reading papers: %1 of %2").arg(backend.stageDone).arg(backend.stageTotal) : qsTr("Reading text for search: %1 of %2").arg(backend.stageDone).arg(backend.stageTotal)
             }

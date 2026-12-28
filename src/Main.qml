@@ -630,7 +630,7 @@ ApplicationWindow {
                 color: theme.background
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 13
+                font.pixelSize: Look.body
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: text
             }
@@ -698,7 +698,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 text: question.text
                 wrapMode: Text.Wrap
-                font.pixelSize: 14
+                font.pixelSize: Look.body
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight

@@ -80,33 +80,17 @@ Panel {
         LayoutMirroring.enabled: panel.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        RowLayout {
-            Layout.fillWidth: true
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Citation")
-                font.pixelSize: 17
-                font.bold: true
-            }
-            IconBtn {
-                glyph: "gear"
-                tip: qsTr("Citation settings")
-                onClicked: {
-                    panel.close();
-                    win.openSettings("citations");
-                }
-            }
-            IconBtn {
-                glyph: "close"
-                tip: qsTr("Close")
-                onClicked: panel.close()
-            }
+        PanelTitle {
+            text: qsTr("Citation")
+            settingsPane: "citations"
+            settingsTip: qsTr("Citation settings")
+            onClosed: panel.close()
         }
         Label {
             Layout.fillWidth: true
             text: backend.shelf.details(panel.path).title || backend.shortPath(panel.path)
-            font.pixelSize: 12
-            opacity: 0.6
+            font.pixelSize: Look.text
+            opacity: Look.muted
             elide: Text.ElideRight
         }
         ScrollView {
@@ -119,7 +103,7 @@ Panel {
                 objectName: "citationBox"
                 readonly property var shades: theme.colors
                 font.family: "monospace"
-                font.pixelSize: 12
+                font.pixelSize: Look.text
                 textFormat: TextEdit.PlainText
                 hint: qsTr("BibTeX entry")
                 Component.onCompleted: win.colourBibtex(textDocument)
@@ -147,7 +131,7 @@ Panel {
                 readonly property bool good: panel.verdict.parsed && panel.verdict.missing.length === 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                font.pixelSize: 12
+                font.pixelSize: Look.text
                 text: !panel.verdict.parsed ? qsTr("This does not read as a BibTeX entry.") : good ? qsTr("Complete for %1.").arg(standardName.text) : qsTr("Missing for %1: %2").arg(standardName.text).arg(panel.verdict.missing.join(", "))
             }
             Label {
@@ -160,15 +144,15 @@ Panel {
             Layout.fillWidth: true
             visible: text !== ""
             wrapMode: Text.Wrap
-            font.pixelSize: 12
-            opacity: 0.75
+            font.pixelSize: Look.text
+            opacity: Look.soft
             text: panel.source === "" || !panel.dirty ? "" : panel.changed.length > 0 ? qsTr("From %1, not kept yet. Changed: %2.").arg(panel.source === "the model" ? backend.assistant.identifier.name : panel.source).arg(panel.changed.join(", ")) : qsTr("From %1, not kept yet.").arg(panel.source === "the model" ? backend.assistant.identifier.name : panel.source)
         }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            font.pixelSize: 11
-            opacity: 0.55
+            font.pixelSize: Look.small
+            opacity: Look.muted
             text: panel.origin()
         }
         Flow {

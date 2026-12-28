@@ -43,7 +43,7 @@ ListView {
                 Layout.leftMargin: 8
                 text: tab.modelData ? tab.modelData.title : ""
                 elide: Text.ElideRight
-                font.pixelSize: 12
+                font.pixelSize: Look.text
                 opacity: tab.current ? 1 : 0.7
             }
             IconBtn {

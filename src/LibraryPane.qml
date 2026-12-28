@@ -113,8 +113,8 @@ Item {
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 12
-                opacity: 0.6
+                font.pixelSize: Look.text
+                opacity: Look.muted
                 visible: cover.width > 60
             }
         }
@@ -164,9 +164,9 @@ Item {
             rightPadding: 4
             verticalAlignment: Text.AlignVCenter
             text: "+" + (tagRow.tags.length - tagRow.shown)
-            font.pixelSize: 10
+            font.pixelSize: Look.tiny
             background: Rectangle {
-                radius: Math.min(4, theme.radius)
+                radius: Look.corner
                 color: theme.background
             }
         }
@@ -267,8 +267,8 @@ Item {
             Label {
                 objectName: "tally"
                 text: qsTr("%Ln papers", "", pane.shelf.count)
-                font.pixelSize: 12
-                opacity: 0.6
+                font.pixelSize: Look.text
+                opacity: Look.muted
                 visible: pane.width > 560
             }
             Btn {
@@ -364,12 +364,12 @@ Item {
                     width: GridView.view.cellWidth
                     height: GridView.view.cellHeight
 
-                    Rectangle {
+                    RowBack {
                         anchors.fill: parent
                         anchors.margins: 3
                         radius: Math.min(8, theme.radius)
-                        color: cell.GridView.isCurrentItem ? theme.accent : theme.foreground
-                        opacity: cell.GridView.isCurrentItem ? 0.18 : hover.hovered ? 0.06 : 0
+                        current: cell.GridView.isCurrentItem
+                        hovered: hover.hovered
                     }
                     Cover {
                         id: picture
@@ -405,13 +405,13 @@ Item {
                         visible: cell.hitPage > 0
                         width: hitLabel.implicitWidth + 10
                         height: 20
-                        radius: Math.min(4, theme.radius)
+                        radius: Look.corner
                         color: theme.accent
                         Label {
                             id: hitLabel
                             anchors.centerIn: parent
                             text: qsTr("p. %1").arg(cell.hitPage)
-                            font.pixelSize: 11
+                            font.pixelSize: Look.small
                             color: theme.accentForeground
                         }
                     }
@@ -434,7 +434,7 @@ Item {
                         Label {
                             width: parent.width
                             text: cell.title
-                            font.pixelSize: 12
+                            font.pixelSize: Look.text
                             elide: Text.ElideRight
                             maximumLineCount: 2
                             wrapMode: Text.Wrap
@@ -444,8 +444,8 @@ Item {
                             objectName: "why " + cell.path.split("/").pop()
                             width: parent.width
                             text: cell.locked ? qsTr("Needs a password") : cell.unreadable ? backend.whyUnreadable(cell.path) : cell.author + (cell.year > 0 ? (cell.author !== "" ? " · " : "") + cell.year : "")
-                            font.pixelSize: 11
-                            opacity: 0.55
+                            font.pixelSize: Look.small
+                            opacity: Look.muted
                             elide: Text.ElideRight
                         }
                     }
@@ -495,9 +495,9 @@ Item {
                     bottomPadding: 4
                     leftPadding: 8
                     text: backend.shortPath(section)
-                    font.pixelSize: 11
+                    font.pixelSize: Look.small
                     font.bold: true
-                    opacity: 0.55
+                    opacity: Look.muted
                     elide: Text.ElideMiddle
                 }
 
@@ -521,13 +521,12 @@ Item {
                     width: ListView.view.width
                     height: snippet !== "" ? 68 : 48
 
-                    Rectangle {
+                    RowBack {
                         anchors.fill: parent
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
-                        radius: Math.min(4, theme.radius)
-                        color: row.ListView.isCurrentItem ? theme.accent : theme.foreground
-                        opacity: row.ListView.isCurrentItem ? 0.18 : rowHover.hovered ? 0.06 : 0
+                        current: row.ListView.isCurrentItem
+                        hovered: rowHover.hovered
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -550,14 +549,14 @@ Item {
                                 Layout.fillWidth: true
                                 text: row.title
                                 elide: Text.ElideRight
-                                font.pixelSize: 13
+                                font.pixelSize: Look.body
                             }
                             Label {
                                 Layout.fillWidth: true
                                 text: row.locked ? qsTr("Needs a password") : row.unreadable ? backend.whyUnreadable(row.path) : row.author !== "" ? row.author : row.fileName
                                 elide: Text.ElideRight
-                                font.pixelSize: 11
-                                opacity: 0.6
+                                font.pixelSize: Look.small
+                                opacity: Look.muted
                             }
                             Label {
                                 Layout.fillWidth: true
@@ -566,8 +565,8 @@ Item {
                                 textFormat: Text.StyledText
                                 text: qsTr("p. %1").arg(row.hitPage) + "  " + win.markedSnippet(row.snippet)
                                 elide: Text.ElideRight
-                                font.pixelSize: 11
-                                opacity: 0.85
+                                font.pixelSize: Look.small
+                                opacity: Look.soft
                             }
                         }
                         TagRow {
@@ -578,23 +577,23 @@ Item {
                         Label {
                             Layout.preferredWidth: 44
                             text: row.year > 0 ? row.year : ""
-                            font.pixelSize: 12
-                            opacity: 0.6
+                            font.pixelSize: Look.text
+                            opacity: Look.muted
                             visible: pane.width > 520
                         }
                         Label {
                             Layout.preferredWidth: 76
                             text: row.page > 1 ? row.page + " / " + row.pages : row.pages > 0 ? row.pages : ""
-                            font.pixelSize: 12
-                            opacity: 0.6
+                            font.pixelSize: Look.text
+                            opacity: Look.muted
                             horizontalAlignment: Text.AlignRight
                             visible: pane.width > 600
                         }
                         Label {
                             Layout.preferredWidth: 64
                             text: win.size(row.size)
-                            font.pixelSize: 12
-                            opacity: 0.6
+                            font.pixelSize: Look.text
+                            opacity: Look.muted
                             horizontalAlignment: Text.AlignRight
                             visible: pane.width > 700
                         }
@@ -631,15 +630,15 @@ Item {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    font.pixelSize: 18
+                    font.pixelSize: Look.title
                     text: !empty.fresh ? qsTr("Nothing matches") : backend.stage !== "" ? qsTr("Looking for papers") : backend.settings.sources.length > 0 ? qsTr("No PDFs in these folders") : qsTr("Your library is empty")
                 }
                 Label {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    opacity: 0.65
-                    font.pixelSize: 13
+                    opacity: Look.muted
+                    font.pixelSize: Look.body
                     visible: empty.fresh && backend.stage === ""
                     text: qsTr("Add the folders where you keep your PDFs. PaperShelf reads them where they are and changes no file until you ask. You can also drop folders or papers here.")
                 }

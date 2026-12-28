@@ -80,14 +80,14 @@ ColumnLayout {
                     field.forceActiveFocus();
                 }
                 background: Rectangle {
-                    radius: Math.min(4, theme.radius)
+                    radius: Look.corner
                     color: chip.hovered ? theme.raised : theme.sunken
                     border.color: theme.line
                 }
                 contentItem: Label {
                     id: label
                     text: pattern.parts[chip.modelData]
-                    font.pixelSize: 11
+                    font.pixelSize: Look.small
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -101,7 +101,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: pattern.renames.unknown.length > 0
         wrapMode: Text.Wrap
-        font.pixelSize: 11
+        font.pixelSize: Look.small
         color: theme.colors.orange || theme.accent
         text: qsTr("%1 is not a field, so it stays as it is written.").arg(pattern.renames.unknown.join(" "))
     }

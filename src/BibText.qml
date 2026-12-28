@@ -7,7 +7,7 @@ TextEdit {
     readOnly: true
     selectByMouse: true
     font.family: "monospace"
-    font.pixelSize: 12
+    font.pixelSize: Look.text
     textFormat: TextEdit.PlainText
     wrapMode: TextEdit.Wrap
     color: theme.foreground

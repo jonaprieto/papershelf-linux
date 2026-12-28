@@ -381,50 +381,43 @@ Item {
 
                     Repeater {
                         model: sheet.real && pane.doc.hits.length > 0 && pane.doc.hit > -2 ? pane.doc.hitRects(sheet.page) : []
-                        delegate: Rectangle {
+                        delegate: PageMark {
                             required property var modelData
-                            x: modelData.x * pane.ratio
-                            y: modelData.y * pane.ratio
-                            width: modelData.width * pane.ratio
-                            height: modelData.height * pane.ratio
-                            color: modelData.current ? "#ff8c00" : "#ffd000"
+                            area: modelData
+                            ratio: pane.ratio
+                            color: modelData.current ? Look.foundHere : Look.found
                             opacity: modelData.current ? 0.5 : 0.35
                         }
                     }
                     Repeater {
                         model: sheet.real ? pane.rectsOf(pane.doc.pending.filter(mark => mark.page === sheet.page)) : []
-                        delegate: Rectangle {
+                        delegate: PageMark {
                             required property var modelData
-                            x: modelData.rect.x * pane.ratio
-                            y: modelData.rect.y * pane.ratio
-                            width: modelData.rect.width * pane.ratio
-                            height: modelData.rect.height * pane.ratio
+                            area: modelData.rect
+                            ratio: pane.ratio
                             color: modelData.colour
                             opacity: 0.45
                         }
                     }
                     Repeater {
                         model: sheet.real && pane.doc.selectionRevision >= 0 && pane.doc.textRevision >= 0 ? pane.doc.selectionRects(sheet.page) : []
-                        delegate: Rectangle {
+                        delegate: PageMark {
                             required property var modelData
-                            x: modelData.x * pane.ratio
-                            y: modelData.y * pane.ratio
-                            width: modelData.width * pane.ratio
-                            height: modelData.height * pane.ratio
-                            color: "#3b82f6"
+                            area: modelData
+                            ratio: pane.ratio
+                            color: Look.selection
                             opacity: 0.32
                         }
                     }
                     Repeater {
                         model: pane.rectsOf(sheet.marksHere.filter(mark => mark.id === pane.doc.selectedMark))
-                        delegate: Rectangle {
+                        delegate: PageMark {
                             required property var modelData
-                            x: modelData.rect.x * pane.ratio - 2
-                            y: modelData.rect.y * pane.ratio - 2
-                            width: modelData.rect.width * pane.ratio + 4
-                            height: modelData.rect.height * pane.ratio + 4
+                            area: modelData.rect
+                            ratio: pane.ratio
+                            around: 2
                             color: "transparent"
-                            border.color: "#3b82f6"
+                            border.color: Look.selection
                             border.width: 1.5
                             radius: 2
                         }
@@ -447,7 +440,7 @@ Item {
                                 name: "notes"
                                 width: 13
                                 height: 13
-                                color: "#202020"
+                                color: Look.inkOnMark
                             }
                             HoverHandler {
                                 id: flagHover
@@ -643,7 +636,7 @@ Item {
             visible: pane.ready && !pane.presenting && pane.doc.whyNoMarks !== "" && pane.doc.hasSelection
             text: visible ? pane.doc.whyNoMarks : ""
             padding: 8
-            font.pixelSize: 12
+            font.pixelSize: Look.text
             background: Rectangle {
                 color: theme.background
                 border.color: theme.line
@@ -686,7 +679,7 @@ Item {
                 visible: password.visible
                 text: qsTr("Keep it in the keyring")
                 checked: true
-                font.pixelSize: 12
+                font.pixelSize: Look.text
             }
         }
         Rectangle {

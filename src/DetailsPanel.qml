@@ -46,14 +46,14 @@ Panel {
         Label {
             Layout.fillWidth: true
             text: qsTr("Details of this paper")
-            font.pixelSize: 17
+            font.pixelSize: Look.title
             font.bold: true
         }
         Label {
             Layout.fillWidth: true
             text: backend.shortPath(panel.path)
-            font.pixelSize: 11
-            opacity: 0.55
+            font.pixelSize: Look.small
+            opacity: Look.muted
             elide: Text.ElideMiddle
         }
         Field {
@@ -82,11 +82,7 @@ Panel {
                 onAccepted: panel.save()
             }
         }
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            font.pixelSize: 12
-            opacity: 0.65
+        Hint {
             text: qsTr("Kept in the library only. The PDF doesn't change.")
         }
         RowLayout {

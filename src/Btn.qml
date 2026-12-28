@@ -21,7 +21,7 @@ Button {
         opacity: control.enabled ? control.down ? 0.8 : 1 : 0.45
     }
     implicitHeight: 34
-    font.pixelSize: 13
+    font.pixelSize: Look.body
     font.capitalization: Font.MixedCase
     Accessible.name: text !== "" ? text : tip
 

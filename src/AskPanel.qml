@@ -37,28 +37,11 @@ Panel {
         LayoutMirroring.enabled: panel.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        RowLayout {
-            Layout.fillWidth: true
-            Label {
-                Layout.fillWidth: true
-                font.pixelSize: 17
-                font.bold: true
-                elide: Text.ElideRight
-                text: panel.kind === "notes" ? qsTr("Ask %1 about your notes").arg(panel.agent.name) : panel.kind === "paper" ? qsTr("Ask %1 about this paper").arg(panel.agent.name) : qsTr("Ask %1 about this passage").arg(panel.agent.name)
-            }
-            IconBtn {
-                glyph: "gear"
-                tip: qsTr("AI settings")
-                onClicked: {
-                    panel.close();
-                    win.openSettings("ai");
-                }
-            }
-            IconBtn {
-                glyph: "close"
-                tip: qsTr("Close")
-                onClicked: panel.close()
-            }
+        PanelTitle {
+            text: panel.kind === "notes" ? qsTr("Ask %1 about your notes").arg(panel.agent.name) : panel.kind === "paper" ? qsTr("Ask %1 about this paper").arg(panel.agent.name) : qsTr("Ask %1 about this passage").arg(panel.agent.name)
+            settingsPane: "ai"
+            settingsTip: qsTr("AI settings")
+            onClosed: panel.close()
         }
 
         ScrollView {
@@ -89,12 +72,12 @@ Panel {
                     Layout.preferredWidth: 12
                     Layout.preferredHeight: 12
                     rotation: panel.sourceShown ? 90 : 0
-                    opacity: 0.7
+                    opacity: Look.soft
                 }
                 Label {
                     Layout.fillWidth: true
-                    font.pixelSize: 12
-                    opacity: 0.7
+                    font.pixelSize: Look.text
+                    opacity: Look.soft
                     wrapMode: Text.Wrap
                     text: panel.question.waiting ? qsTr("Reading the paper") : panel.question.source === "" ? qsTr("This paper has no text to send.") : (panel.question.clipped ? qsTr("Sends the first %1 characters to %2. The rest is left out.") : qsTr("Sends these %1 characters to %2.")).arg((panel.question.source || "").length.toLocaleString(Qt.locale(), 'f', 0)).arg(panel.agent.name)
                 }
@@ -106,7 +89,7 @@ Panel {
             visible: panel.sourceShown && (panel.question.source || "") !== ""
             Area {
                 readOnly: true
-                font.pixelSize: 11
+                font.pixelSize: Look.small
                 textFormat: TextEdit.PlainText
                 text: (panel.question.source || "").substring(0, 20000)
             }
@@ -118,7 +101,7 @@ Panel {
             text: panel.agent.error !== "" ? panel.agent.error : panel.agent.problem
             color: theme.colors.red || theme.accent
             wrapMode: Text.Wrap
-            font.pixelSize: 12
+            font.pixelSize: Look.text
         }
 
         ScrollView {

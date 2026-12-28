@@ -48,14 +48,14 @@ Panel {
             Layout.preferredWidth: 62
             Layout.alignment: Qt.AlignTop
             text: fact.name
-            font.pixelSize: 11
-            opacity: 0.55
+            font.pixelSize: Look.small
+            opacity: Look.muted
             elide: Text.ElideRight
         }
         Label {
             Layout.fillWidth: true
             text: fact.value
-            font.pixelSize: 12
+            font.pixelSize: Look.text
             font.bold: fact.differs
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 3
@@ -69,33 +69,18 @@ Panel {
         LayoutMirroring.enabled: panel.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        RowLayout {
-            Layout.fillWidth: true
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Duplicates")
-                font.pixelSize: 17
-                font.bold: true
-                elide: Text.ElideRight
-            }
+        PanelTitle {
+            text: qsTr("Duplicates")
+            onClosed: panel.close()
             Btn {
                 text: panel.duplicates.working ? qsTr("Stop") : qsTr("Look again")
                 onClicked: panel.duplicates.working ? panel.duplicates.stop() : panel.duplicates.look()
             }
-            IconBtn {
-                glyph: "close"
-                tip: qsTr("Close")
-                onClicked: panel.close()
-            }
         }
         RowLayout {
             Layout.fillWidth: true
-            Label {
+            Hint {
                 objectName: "duplicatesTally"
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                font.pixelSize: 12
-                opacity: 0.65
                 text: panel.duplicates.working ? (panel.duplicates.total > 0 ? qsTr("Comparing files: %1 of %2").arg(panel.duplicates.done).arg(panel.duplicates.total) : qsTr("Comparing the papers")) : panel.duplicates.count === 0 ? qsTr("No duplicates found.") : qsTr("%Ln papers have copies", "", panel.duplicates.count) + " · " + qsTr("%1 could be freed").arg(win.size(panel.duplicates.reclaimable))
             }
             BusyIndicator {
@@ -140,9 +125,9 @@ Panel {
                     bottomPadding: 4
                     leftPadding: 8
                     text: panel.kinds[section] || ""
-                    font.pixelSize: 11
+                    font.pixelSize: Look.small
                     font.bold: true
-                    opacity: 0.55
+                    opacity: Look.muted
                 }
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_J)
@@ -169,7 +154,7 @@ Panel {
                     required property string keeper
                     width: ListView.view.width
                     height: 44
-                    radius: Math.min(4, theme.radius)
+                    radius: Look.corner
                     color: ListView.isCurrentItem ? theme.raised : theme.sunken
                     ColumnLayout {
                         anchors.fill: parent
@@ -181,14 +166,14 @@ Panel {
                             Layout.topMargin: 5
                             text: row.title
                             elide: Text.ElideRight
-                            font.pixelSize: 12
+                            font.pixelSize: Look.text
                         }
                         Label {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 5
                             text: qsTr("%Ln copies", "", row.files.length)
-                            font.pixelSize: 11
-                            opacity: 0.55
+                            font.pixelSize: Look.small
+                            opacity: Look.muted
                         }
                     }
                     TapHandler {
@@ -237,7 +222,7 @@ Panel {
                         Label {
                             Layout.fillWidth: true
                             text: card.modelData.name
-                            font.pixelSize: 13
+                            font.pixelSize: Look.body
                             font.bold: true
                             wrapMode: Text.WrapAnywhere
                             maximumLineCount: 2
@@ -305,8 +290,8 @@ Panel {
             Layout.fillWidth: true
             visible: panel.duplicates.count > 0
             wrapMode: Text.Wrap
-            font.pixelSize: 11
-            opacity: 0.6
+            font.pixelSize: Look.small
+            opacity: Look.muted
             text: qsTr("The copy that stays takes the tags, bookmarks and citation of the others. Marks made in another copy go to the trash with it.")
         }
         RowLayout {
