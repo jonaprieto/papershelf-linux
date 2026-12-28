@@ -15,6 +15,8 @@
 
 namespace {
 
+constexpr qsizetype readBatch = 64;
+
 QString globToPattern(const QString &glob) {
     QString out;
     for (qsizetype i = 0; i < glob.size(); ++i) {
@@ -105,83 +107,112 @@ bool IgnoreRules::ignores(const QString &path, bool folder) const {
     return false;
 }
 
-Walk walkSources(const QStringList &roots, bool followIgnore, const std::atomic<bool> &stop) {
-    Walk walk;
-    QSet<quint64> seenFolders;
-    QSet<QString> seenFiles;
-    auto addFile = [&](const QString &path, const QString &root, const struct stat &st) {
-        if (!S_ISREG(st.st_mode) || seenFiles.contains(path))
-            return;
-        seenFiles.insert(path);
-        walk.files.append({path, root, st.st_size, qint64(st.st_mtim.tv_sec) * 1'000'000'000 + st.st_mtim.tv_nsec, st.st_ino});
-    };
-    for (const QString &root : roots) {
-        struct stat st;
-        if (stat(QFile::encodeName(root).constData(), &st) != 0) {
-            walk.missingRoots.append(root);
-            continue;
+namespace {
+
+class Walker {
+public:
+    Walker(bool followIgnore, const std::atomic<bool> &stop) : m_followIgnore(followIgnore), m_stop(stop) {}
+
+    Walk walk(const QStringList &roots) {
+        for (const QString &root : roots) {
+            struct stat info;
+            if (stat(QFile::encodeName(root).constData(), &info) != 0)
+                m_walk.missingRoots.append(root);
+            else if (S_ISREG(info.st_mode))
+                addFile(QFileInfo(root).canonicalFilePath(), root, info);
+            else
+                walkRoot(root);
         }
-        if (S_ISREG(st.st_mode)) {
-            addFile(QFileInfo(root).canonicalFilePath(), root, st);
-            continue;
+        return m_walk;
+    }
+
+private:
+    struct Pending {
+        QString folder;
+        IgnoreRules rules;
+    };
+    using Handle = std::unique_ptr<DIR, decltype([](DIR *handle) { closedir(handle); })>;
+
+    void addFile(const QString &path, const QString &root, const struct stat &info) {
+        if (!S_ISREG(info.st_mode) || m_seenFiles.contains(path))
+            return;
+        m_seenFiles.insert(path);
+        m_walk.files.append({path, root, info.st_size, Files::modified(info), info.st_ino});
+    }
+
+    static IgnoreRules rulesAbove(const QString &root) {
+        QStringList above;
+        for (QString folder = QDir(root).absolutePath();;) {
+            above.prepend(folder);
+            if (QFileInfo::exists(folder + "/.git") || folder == "/")
+                break;
+            folder = QFileInfo(folder).absolutePath();
         }
         IgnoreRules rules;
-        if (followIgnore) {
-            QStringList above;
-            for (QString folder = QDir(root).absolutePath();;) {
-                above.prepend(folder);
-                if (QFileInfo::exists(folder + "/.git") || folder == "/")
-                    break;
-                folder = QFileInfo(folder).absolutePath();
-            }
-            if (QFileInfo::exists(above.constFirst() + "/.git"))
-                for (qsizetype i = 0; i + 1 < above.size(); ++i)
-                    rules.read(above[i]);
-        }
-        struct Pending {
-            QString folder;
-            IgnoreRules rules;
-        };
-        QList<Pending> pending{{root, rules}};
-        while (!pending.isEmpty() && !stop) {
-            Pending here = pending.takeLast();
-            DIR *handle = opendir(QFile::encodeName(here.folder).constData());
-            if (!handle)
-                continue;
-            const int fd = dirfd(handle);
-            struct stat self;
-            if (fstat(fd, &self) != 0 || seenFolders.contains(self.st_ino ^ (quint64(self.st_dev) << 40))) {
-                closedir(handle);
-                continue;
-            }
-            seenFolders.insert(self.st_ino ^ (quint64(self.st_dev) << 40));
-            walk.folders.append(here.folder);
-            if (followIgnore)
-                here.rules.read(here.folder);
-            while (const dirent *entry = readdir(handle)) {
-                if (entry->d_name[0] == '.')
-                    continue;
-                const QString name = QFile::decodeName(entry->d_name);
-                const bool pdf = name.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive);
-                if (entry->d_type == DT_REG && !pdf)
-                    continue;
-                struct stat info;
-                if (fstatat(fd, entry->d_name, &info, 0) != 0)
-                    continue;
-                const bool linked = entry->d_type == DT_LNK;
-                const QString path = here.folder + '/' + name;
-                const bool folder = S_ISDIR(info.st_mode);
-                if ((folder && linked) || (!folder && !pdf) || (followIgnore && here.rules.ignores(path, folder)))
-                    continue;
-                if (folder)
-                    pending.append({path, here.rules});
-                else
-                    addFile(linked ? QFileInfo(path).canonicalFilePath() : path, root, info);
-            }
-            closedir(handle);
-        }
+        if (QFileInfo::exists(above.constFirst() + "/.git"))
+            for (qsizetype i = 0; i + 1 < above.size(); ++i)
+                rules.read(above[i]);
+        return rules;
     }
-    return walk;
+
+    void walkRoot(const QString &root) {
+        m_pending = {{root, m_followIgnore ? rulesAbove(root) : IgnoreRules()}};
+        while (!m_pending.isEmpty() && !m_stop)
+            walkFolder(m_pending.takeLast(), root);
+    }
+
+    bool isNew(int folder) {
+        struct stat info;
+        if (fstat(folder, &info) != 0)
+            return false;
+        const quint64 identity = info.st_ino ^ (quint64(info.st_dev) << 40);
+        if (m_seenFolders.contains(identity))
+            return false;
+        m_seenFolders.insert(identity);
+        return true;
+    }
+
+    void walkFolder(Pending here, const QString &root) {
+        const Handle handle(opendir(QFile::encodeName(here.folder).constData()));
+        if (!handle || !isNew(dirfd(handle.get())))
+            return;
+        m_walk.folders.append(here.folder);
+        if (m_followIgnore)
+            here.rules.read(here.folder);
+        while (const dirent *entry = readdir(handle.get()))
+            if (entry->d_name[0] != '.')
+                look(here, *entry, dirfd(handle.get()), root);
+    }
+
+    void look(const Pending &here, const dirent &entry, int folder, const QString &root) {
+        const QString name = QFile::decodeName(entry.d_name);
+        const bool pdf = name.endsWith(QLatin1String(".pdf"), Qt::CaseInsensitive);
+        struct stat info;
+        if ((entry.d_type == DT_REG && !pdf) || fstatat(folder, entry.d_name, &info, 0) != 0)
+            return;
+        const bool linked = entry.d_type == DT_LNK;
+        const bool inner = S_ISDIR(info.st_mode);
+        const QString path = here.folder + '/' + name;
+        if ((inner ? linked : !pdf) || (m_followIgnore && here.rules.ignores(path, inner)))
+            return;
+        if (inner)
+            m_pending.append({path, here.rules});
+        else
+            addFile(linked ? QFileInfo(path).canonicalFilePath() : path, root, info);
+    }
+
+    const bool m_followIgnore;
+    const std::atomic<bool> &m_stop;
+    Walk m_walk;
+    QList<Pending> m_pending;
+    QSet<quint64> m_seenFolders;
+    QSet<QString> m_seenFiles;
+};
+
+} // namespace
+
+Walk walkSources(const QStringList &roots, bool followIgnore, const std::atomic<bool> &stop) {
+    return Walker(followIgnore, stop).walk(roots);
 }
 
 FolderWatcher::FolderWatcher(QObject *parent) : QObject(parent) {
@@ -345,98 +376,112 @@ void Indexer::scan() {
         return;
     }
     emit sourcesMissing(walk.missingRoots);
-    if (m_watch) {
-        m_watcher->setFolders(walk.folders);
-    } else {
-        m_watcher->setFolders({});
-    }
-
-    QHash<QString, const FoundFile *> found;
-    for (const FoundFile &file : walk.files)
-        found.insert(file.path, &file);
-    const QSet<QString> missing(walk.missingRoots.begin(), walk.missingRoots.end());
-    QStringList gone;
-    QHash<QPair<qint64, qint64>, QString> goneByStamp;
-    for (const Paper &paper : std::as_const(m_known)) {
-        if (found.contains(paper.path) || missing.contains(paper.root))
-            continue;
-        gone.append(paper.path);
-        if (m_roots.contains(paper.root))
-            goneByStamp.insert({paper.bytes, paper.modified}, paper.path);
-    }
-
-    QList<FoundFile> toRead;
-    QList<Move> moves;
-    for (const FoundFile &file : walk.files) {
-        const auto known = m_known.constFind(file.path);
-        if (known != m_known.constEnd() && known->modified == file.modified && known->bytes == file.bytes) {
-            if (known->root != file.root) {
-                m_known[file.path].root = file.root;
-                m_library->saveFacts(m_known[file.path]);
-            }
-            continue;
-        }
-        const QString before = known == m_known.constEnd() ? goneByStamp.take({file.bytes, file.modified}) : QString();
-        if (!before.isEmpty() && m_library->moveFile(before, file.path)) {
-            follow({before, file.path}, &file);
-            gone.removeOne(before);
-            moves.append({before, file.path});
-            continue;
-        }
-        toRead.append(file);
-    }
-    if (!moves.isEmpty())
-        emit moved(moves);
-    if (!gone.isEmpty()) {
-        m_library->transaction([&] {
-            for (const QString &path : std::as_const(gone))
-                m_library->forgetFile(path);
-            return true;
-        });
-        for (const QString &path : std::as_const(gone))
-            m_known.remove(path);
-        emit removed(gone);
-    }
-
-    constexpr qsizetype batch = 64;
-    for (qsizetype at = 0; at < toRead.size() && !m_stop; at += batch) {
-        if (m_waiting > 0) {
-            m_unfinished = true;
-            break;
-        }
-        const QList<FoundFile> files = toRead.mid(at, batch);
-        QList<Paper> papers(files.size());
-        for (qsizetype i = 0; i < files.size(); ++i)
-            m_pool.start([&, i, slot = papers.data() + i] { *slot = readPaper(files[i], m_passwords); });
-        m_pool.waitForDone();
-        const bool saved = m_library->transaction([&] {
-            for (Paper &paper : papers) {
-                const auto known = m_known.constFind(paper.path);
-                paper.documentId = m_library->ensureDocument(paper);
-                if (paper.documentId.isEmpty() || !m_library->saveFacts(paper) || !m_library->markTextStale(paper.documentId))
-                    return false;
-                m_library->readDetails(paper);
-                paper.page = m_library->readingPage(paper.path);
-                paper.added = known == m_known.constEnd() ? QDateTime::currentSecsSinceEpoch() : known->added;
-                paper.opened = known == m_known.constEnd() ? 0 : known->opened;
-            }
-            return true;
-        });
-        if (!saved) {
-            emit failed(m_library->error());
-            break;
-        }
-        for (const Paper &paper : std::as_const(papers)) {
-            m_known.insert(paper.path, paper);
-            m_textFailed.remove(paper.path);
-        }
-        emit updated(papers);
-        emit progress("read", int(std::min(at + batch, toRead.size())), int(toRead.size()));
-    }
+    m_watcher->setFolders(m_watch ? walk.folders : QStringList());
+    QStringList gone = goneSince(walk);
+    const QList<FoundFile> fresh = matchKnown(walk.files, gone);
+    forget(gone);
+    readAll(fresh);
     emit progress("", 0, 0);
     emit textCounted(m_library->textCount());
     if (m_indexText)
         m_textTimer->start(0);
+}
+
+QStringList Indexer::goneSince(const Walk &walk) const {
+    QSet<QString> found;
+    for (const FoundFile &file : walk.files)
+        found.insert(file.path);
+    QStringList gone;
+    for (const Paper &paper : m_known)
+        if (!found.contains(paper.path) && !walk.missingRoots.contains(paper.root))
+            gone.append(paper.path);
+    return gone;
+}
+
+QList<FoundFile> Indexer::matchKnown(const QList<FoundFile> &files, QStringList &gone) {
+    QHash<QPair<qint64, qint64>, QString> goneByStamp;
+    for (const QString &path : std::as_const(gone))
+        if (const Paper paper = m_known.value(path); m_roots.contains(paper.root))
+            goneByStamp.insert({paper.bytes, paper.modified}, path);
+    QList<FoundFile> fresh;
+    QList<Move> moves;
+    for (const FoundFile &file : files) {
+        const auto known = m_known.find(file.path);
+        if (known != m_known.end() && known->modified == file.modified && known->bytes == file.bytes) {
+            if (known->root != file.root) {
+                known->root = file.root;
+                m_library->saveFacts(*known);
+            }
+            continue;
+        }
+        const QString before = known == m_known.end() ? goneByStamp.take({file.bytes, file.modified}) : QString();
+        if (!before.isEmpty() && m_library->moveFile(before, file.path)) {
+            follow({before, file.path}, &file);
+            gone.removeOne(before);
+            moves.append({before, file.path});
+        } else {
+            fresh.append(file);
+        }
+    }
+    if (!moves.isEmpty())
+        emit moved(moves);
+    return fresh;
+}
+
+void Indexer::forget(const QStringList &gone) {
+    if (gone.isEmpty())
+        return;
+    m_library->transaction([&] {
+        for (const QString &path : gone)
+            m_library->forgetFile(path);
+        return true;
+    });
+    for (const QString &path : gone)
+        m_known.remove(path);
+    emit removed(gone);
+}
+
+void Indexer::readAll(const QList<FoundFile> &files) {
+    for (qsizetype at = 0; at < files.size() && !m_stop; at += readBatch) {
+        if (m_waiting > 0) {
+            m_unfinished = true;
+            return;
+        }
+        const QList<FoundFile> batch = files.mid(at, readBatch);
+        QList<Paper> papers(batch.size());
+        for (qsizetype i = 0; i < batch.size(); ++i)
+            m_pool.start([&, i, slot = papers.data() + i] { *slot = readPaper(batch[i], m_passwords); });
+        m_pool.waitForDone();
+        if (!keep(papers)) {
+            emit failed(m_library->error());
+            return;
+        }
+        emit updated(papers);
+        emit progress("read", int(at + batch.size()), int(files.size()));
+    }
+}
+
+bool Indexer::keep(QList<Paper> &papers) {
+    const bool saved = m_library->transaction([&] {
+        for (Paper &paper : papers) {
+            const auto known = m_known.constFind(paper.path);
+            paper.documentId = m_library->ensureDocument(paper);
+            if (paper.documentId.isEmpty() || !m_library->saveFacts(paper) || !m_library->markTextStale(paper.documentId))
+                return false;
+            m_library->readDetails(paper);
+            paper.page = m_library->readingPage(paper.path);
+            paper.added = known == m_known.constEnd() ? QDateTime::currentSecsSinceEpoch() : known->added;
+            paper.opened = known == m_known.constEnd() ? 0 : known->opened;
+        }
+        return true;
+    });
+    if (!saved)
+        return false;
+    for (const Paper &paper : std::as_const(papers)) {
+        m_known.insert(paper.path, paper);
+        m_textFailed.remove(paper.path);
+    }
+    return true;
 }
 
 void Indexer::follow(const Move &move, const FoundFile *file) {

@@ -113,6 +113,11 @@ signals:
 
 private:
     void scan();
+    QStringList goneSince(const Walk &walk) const;
+    QList<FoundFile> matchKnown(const QList<FoundFile> &files, QStringList &gone);
+    void forget(const QStringList &gone);
+    void readAll(const QList<FoundFile> &files);
+    bool keep(QList<Paper> &papers);
     void indexNext();
     void follow(const Move &move, const FoundFile *file = nullptr);
     void carryOut(const QList<Move> &moves, bool undoing);

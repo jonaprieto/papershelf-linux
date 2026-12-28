@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 #include "bibtex.h"
+#include "files.h"
 #include "mcptool.h"
 #include "scanner.h"
 #include "shelf.h"
@@ -15,7 +16,7 @@ namespace {
 
 qint64 modifiedNow(const QString &path) {
     struct stat st{};
-    return ::stat(QFile::encodeName(path).constData(), &st) == 0 ? qint64(st.st_mtim.tv_sec) * 1'000'000'000 + st.st_mtim.tv_nsec : 0;
+    return ::stat(QFile::encodeName(path).constData(), &st) == 0 ? Files::modified(st) : 0;
 }
 
 QMap<int, QString> pagesIn(const QString &markdown) {

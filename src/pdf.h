@@ -10,8 +10,12 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 struct fz_context;
+struct pdf_annot;
 struct pdf_document;
+struct pdf_page;
 
 // Everything here is in points from the top left corner of the page as it is
 // shown, so a rotated or cropped page needs no special care outside this file.
@@ -114,7 +118,12 @@ public:
 
 private:
     template <typename F> bool guarded(F &&work);
+    QList<QPair<pdf_annot *, QString>> namedAnnots(pdf_page *page, int number);
+    std::optional<Mark> readMark(pdf_annot *annot);
+    QList<Mark> pageMarks(int number, bool withText);
     bool apply(MarkEdit &edit);
+    bool applyTo(pdf_page *page, MarkEdit &edit);
+    bool writeMark(pdf_page *page, pdf_annot *&target, const MarkEdit &edit);
 
     fz_context *m_context = nullptr;
     pdf_document *m_document = nullptr;

@@ -87,6 +87,8 @@ QString trash(const QString &path) {
     return {};
 }
 
+qint64 modified(const struct stat &info) { return qint64(info.st_mtim.tv_sec) * 1'000'000'000 + info.st_mtim.tv_nsec; }
+
 QString canonical(const QString &path) {
     const QString real = QFileInfo(path).canonicalFilePath();
     return real.isEmpty() ? QFileInfo(path).absoluteFilePath() : real;

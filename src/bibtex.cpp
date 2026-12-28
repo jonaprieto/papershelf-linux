@@ -208,6 +208,37 @@ BibEntry draft(const Paper &paper, const BibStyle &style) {
     return entry;
 }
 
+namespace {
+
+std::optional<QString> readValue(const QString &text, qsizetype &at, QChar open, QChar close) {
+    const bool bare = open != '{' && open != '"';
+    const qsizetype from = bare ? at : ++at;
+    const auto ends = [&](QChar c) { return bare ? c == ',' || c == close : c == (open == '{' ? '}' : '"'); };
+    int depth = 0;
+    for (; at < text.size(); ++at) {
+        const QChar c = text[at];
+        if (c == '\\' && at + 1 < text.size()) {
+            ++at;
+            continue;
+        }
+        if (depth == 0 && ends(c))
+            break;
+        depth += c == '{' ? 1 : c == '}' ? -1 : 0;
+        if (depth < 0)
+            return {};
+    }
+    if (at >= text.size())
+        return {};
+    QString value = text.mid(from, at - from).simplified();
+    if (!bare)
+        ++at;
+    else if (value.isEmpty())
+        return {};
+    return value;
+}
+
+} // namespace
+
 std::optional<BibEntry> parse(const QString &text) {
     static const QRegularExpression head("^\\s*(?:%[^\\n]*\\n\\s*)*@\\s*(\\w+)\\s*([{(])\\s*([^\\s,{}()=\"]+)\\s*(?=[,})])");
     static const QRegularExpression name("\\G[\\s,]*([\\w-]+)\\s*=\\s*");
@@ -232,29 +263,10 @@ std::optional<BibEntry> parse(const QString &text) {
             return {};
         at = field.capturedEnd();
         const QChar open = at < text.size() ? text[at] : QChar();
-        const bool bare = open != '{' && open != '"';
-        const qsizetype from = bare ? at : ++at;
-        int depth = 0;
-        for (; at < text.size(); ++at) {
-            const QChar c = text[at];
-            if (c == '\\' && at + 1 < text.size()) {
-                ++at;
-                continue;
-            }
-            if (depth == 0 && (bare ? c == ',' || c == close : c == (open == '{' ? '}' : '"')))
-                break;
-            depth += c == '{' ? 1 : c == '}' ? -1 : 0;
-            if (depth < 0)
-                return {};
-        }
-        if (at >= text.size())
+        const std::optional<QString> value = readValue(text, at, open, close);
+        if (!value)
             return {};
-        const QString value = text.mid(from, at - from).simplified();
-        if (value.isEmpty() && bare)
-            return {};
-        entry.fields.append({field.captured(1).toLower(), value, bare});
-        if (!bare)
-            ++at;
+        entry.fields.append({field.captured(1).toLower(), *value, open != '{' && open != '"'});
     }
 }
 

@@ -40,6 +40,19 @@ QRectF toRect(const fz_quad &quad) {
     return {QPointF(r.x0, r.y0), QPointF(r.x1, r.y1)};
 }
 
+QColor toColour(int parts, const float *part, const QColor &otherwise) {
+    switch (parts) {
+    case 1:
+        return QColor::fromRgbF(part[0], part[0], part[0]);
+    case 3:
+        return QColor::fromRgbF(part[0], part[1], part[2]);
+    case 4:
+        return QColor::fromCmykF(part[0], part[1], part[2], part[3]).toRgb();
+    default:
+        return otherwise;
+    }
+}
+
 fz_rect toFitz(const QRectF &r) { return fz_make_rect(float(r.left()), float(r.top()), float(r.right()), float(r.bottom())); }
 
 quint64 fnv1a(const QByteArray &bytes) {
@@ -371,92 +384,104 @@ DocumentInfo PdfFile::info() {
     return out;
 }
 
+QList<QPair<pdf_annot *, QString>> PdfFile::namedAnnots(pdf_page *page, int number) {
+    QList<QPair<pdf_annot *, QString>> out;
+    QHash<QString, int> stacked;
+    for (pdf_annot *annot = pdf_first_annot(m_context, page); annot; annot = pdf_next_annot(m_context, annot)) {
+        const char *type = "";
+        QRectF raw;
+        guarded([&] {
+            type = pdf_string_from_annot_type(m_context, pdf_annot_type(m_context, annot));
+            raw = rawRect(m_context, annot);
+        });
+        const QString id = MarkIds::fullId(number, QString::fromLatin1(type), raw);
+        const int copies = ++stacked[id];
+        out.append({annot, copies == 1 ? id : QStringLiteral("%1-%2").arg(id).arg(copies)});
+    }
+    return out;
+}
+
+std::optional<Mark> PdfFile::readMark(pdf_annot *annot) {
+    const char *typeName = "";
+    const char *contents = "";
+    const char *author = "";
+    int colours = 0;
+    float colour[4] = {};
+    int64_t modified = 0;
+    fz_rect shown = fz_empty_rect;
+    std::vector<fz_quad> quads;
+    const bool read = guarded([&] {
+        typeName = pdf_string_from_annot_type(m_context, pdf_annot_type(m_context, annot));
+        contents = pdf_annot_contents(m_context, annot);
+        pdf_annot_color(m_context, annot, &colours, colour);
+        shown = pdf_bound_annot(m_context, annot);
+        if (pdf_annot_has_quad_points(m_context, annot)) {
+            const int count = pdf_annot_quad_point_count(m_context, annot);
+            quads.reserve(size_t(count));
+            for (int i = 0; i < count; ++i)
+                quads.push_back(pdf_annot_quad_point(m_context, annot, i));
+        }
+        if (pdf_annot_has_author(m_context, annot))
+            author = pdf_annot_author(m_context, annot);
+        modified = pdf_annot_modification_date(m_context, annot);
+    });
+    Mark mark;
+    mark.type = QString::fromLatin1(typeName);
+    if (!read || !listedTypes().contains(mark.type))
+        return {};
+    mark.note = QString::fromUtf8(contents ? contents : "").replace("\r\n", "\n").replace('\r', '\n');
+    mark.author = QString::fromUtf8(author ? author : "");
+    if (modified > 0)
+        mark.modified = QDateTime::fromSecsSinceEpoch(modified);
+    mark.colour = toColour(colours, colour, mark.colour);
+    for (const fz_quad &quad : quads)
+        mark.rects.append(toRect(quad));
+    if (mark.rects.isEmpty())
+        mark.rects.append(QRectF(QPointF(shown.x0, shown.y0), QPointF(shown.x1, shown.y1)));
+    return mark;
+}
+
+QList<Mark> PdfFile::pageMarks(int number, bool withText) {
+    bool any = false;
+    guarded([&] {
+        pdf_obj *object = pdf_lookup_page_obj(m_context, m_document, number);
+        any = pdf_array_len(m_context, pdf_dict_get(m_context, object, PDF_NAME(Annots))) > 0;
+    });
+    pdf_page *page = nullptr;
+    if (any)
+        guarded([&] { page = pdf_load_page(m_context, m_document, number); });
+    if (!page)
+        return {};
+    QList<Mark> out;
+    for (const auto &[annot, id] : namedAnnots(page, number)) {
+        if (std::optional<Mark> mark = readMark(annot)) {
+            mark->page = number;
+            mark->id = id;
+            out.append(*mark);
+        }
+    }
+    fz_drop_page(m_context, &page->super);
+    if (withText && !out.isEmpty()) {
+        static const QStringList withoutText{"Text", "FreeText", "Ink"};
+        const PageText words = text(number);
+        for (Mark &mark : out)
+            if (!withoutText.contains(mark.type))
+                mark.quoted = words.textUnder(mark.rects);
+    }
+    std::ranges::stable_sort(out, [](const Mark &a, const Mark &b) {
+        const QRectF first = a.rects.constFirst();
+        const QRectF second = b.rects.constFirst();
+        return std::abs(first.top() - second.top()) > 1 ? first.top() < second.top() : first.left() < second.left();
+    });
+    return out;
+}
+
 QList<Mark> PdfFile::marks(bool withText) {
     QList<Mark> out;
     if (!isOpen())
         return out;
-    for (int number = 0; number < m_pageCount; ++number) {
-        bool any = false;
-        guarded([&] {
-            pdf_obj *object = pdf_lookup_page_obj(m_context, m_document, number);
-            any = pdf_array_len(m_context, pdf_dict_get(m_context, object, PDF_NAME(Annots))) > 0;
-        });
-        if (!any)
-            continue;
-        pdf_page *page = nullptr;
-        guarded([&] { page = pdf_load_page(m_context, m_document, number); });
-        if (!page)
-            continue;
-        QList<Mark> here;
-        QHash<QString, int> stacked;
-        for (pdf_annot *annot = pdf_first_annot(m_context, page); annot; annot = pdf_next_annot(m_context, annot)) {
-            const char *typeName = "";
-            const char *contents = "";
-            const char *author = "";
-            int colours = 0;
-            float colour[4] = {};
-            int64_t modified = 0;
-            fz_rect shown = fz_empty_rect;
-            QRectF raw;
-            std::vector<fz_quad> quads;
-            const bool read = guarded([&] {
-                const enum pdf_annot_type type = pdf_annot_type(m_context, annot);
-                typeName = pdf_string_from_annot_type(m_context, type);
-                contents = pdf_annot_contents(m_context, annot);
-                pdf_annot_color(m_context, annot, &colours, colour);
-                shown = pdf_bound_annot(m_context, annot);
-                raw = rawRect(m_context, annot);
-                if (pdf_annot_has_quad_points(m_context, annot)) {
-                    const int count = pdf_annot_quad_point_count(m_context, annot);
-                    quads.reserve(size_t(count));
-                    for (int i = 0; i < count; ++i)
-                        quads.push_back(pdf_annot_quad_point(m_context, annot, i));
-                }
-                if (pdf_annot_has_author(m_context, annot))
-                    author = pdf_annot_author(m_context, annot);
-                modified = pdf_annot_modification_date(m_context, annot);
-            });
-            const QString type = QString::fromLatin1(typeName);
-            if (!read || !listedTypes().contains(type))
-                continue;
-            Mark mark;
-            mark.page = number;
-            mark.type = type;
-            mark.note = QString::fromUtf8(contents ? contents : "").replace("\r\n", "\n").replace('\r', '\n');
-            mark.author = QString::fromUtf8(author ? author : "");
-            if (modified > 0)
-                mark.modified = QDateTime::fromSecsSinceEpoch(modified);
-            if (colours == 3)
-                mark.colour = QColor::fromRgbF(colour[0], colour[1], colour[2]);
-            else if (colours == 1)
-                mark.colour = QColor::fromRgbF(colour[0], colour[0], colour[0]);
-            else if (colours == 4)
-                mark.colour = QColor::fromCmykF(colour[0], colour[1], colour[2], colour[3]).toRgb();
-            for (const fz_quad &quad : quads)
-                mark.rects.append(toRect(quad));
-            if (mark.rects.isEmpty())
-                mark.rects.append(QRectF(QPointF(shown.x0, shown.y0), QPointF(shown.x1, shown.y1)));
-            const QString id = MarkIds::fullId(number, type, raw);
-            const int copies = ++stacked[id];
-            mark.id = copies == 1 ? id : QStringLiteral("%1-%2").arg(id).arg(copies);
-            here.append(mark);
-        }
-        fz_drop_page(m_context, &page->super);
-        if (here.isEmpty())
-            continue;
-        if (withText) {
-            const PageText words = text(number);
-            for (Mark &mark : here)
-                if (mark.type != "Text" && mark.type != "FreeText" && mark.type != "Ink")
-                    mark.quoted = words.textUnder(mark.rects);
-        }
-        std::stable_sort(here.begin(), here.end(), [](const Mark &a, const Mark &b) {
-            const QRectF first = a.rects.constFirst();
-            const QRectF second = b.rects.constFirst();
-            return std::abs(first.top() - second.top()) > 1 ? first.top() < second.top() : first.left() < second.left();
-        });
-        out.append(here);
-    }
+    for (int number = 0; number < m_pageCount; ++number)
+        out.append(pageMarks(number, withText));
     MarkIds::assignShortIds(out);
     return out;
 }
@@ -473,33 +498,38 @@ MarkEdit MarkEdit::inverse() const {
 }
 
 bool PdfFile::apply(MarkEdit &edit) {
-    const Mark &wanted = edit.mark;
     pdf_page *page = nullptr;
-    if (!guarded([&] { page = pdf_load_page(m_context, m_document, wanted.page); }))
+    if (!guarded([&] { page = pdf_load_page(m_context, m_document, edit.mark.page); }))
         return false;
+    const bool done = applyTo(page, edit);
+    fz_drop_page(m_context, &page->super);
+    return done;
+}
 
+bool PdfFile::applyTo(pdf_page *page, MarkEdit &edit) {
     pdf_annot *target = nullptr;
     if (edit.kind != MarkEdit::Add) {
-        QHash<QString, int> stacked;
-        for (pdf_annot *annot = pdf_first_annot(m_context, page); annot && !target; annot = pdf_next_annot(m_context, annot)) {
-            const char *type = "";
-            QRectF raw;
-            guarded([&] {
-                type = pdf_string_from_annot_type(m_context, pdf_annot_type(m_context, annot));
-                raw = rawRect(m_context, annot);
-            });
-            const QString id = MarkIds::fullId(wanted.page, QString::fromLatin1(type), raw);
-            const int copies = ++stacked[id];
-            if ((copies == 1 ? id : QStringLiteral("%1-%2").arg(id).arg(copies)) == wanted.id)
+        for (const auto &[annot, id] : namedAnnots(page, edit.mark.page))
+            if (id == edit.mark.id)
                 target = annot;
-        }
         if (!target) {
             m_error = QStringLiteral("the mark is no longer in the file");
-            fz_drop_page(m_context, &page->super);
             return false;
         }
     }
+    if (edit.kind == MarkEdit::Remove)
+        return guarded([&] { pdf_delete_annot(m_context, page, target); });
+    if (!writeMark(page, target, edit))
+        return false;
+    if (edit.kind == MarkEdit::Add)
+        for (const auto &[annot, id] : namedAnnots(page, edit.mark.page))
+            if (annot == target)
+                edit.mark.id = id;
+    return true;
+}
 
+bool PdfFile::writeMark(pdf_page *page, pdf_annot *&target, const MarkEdit &edit) {
+    const Mark &wanted = edit.mark;
     const QByteArray author = wanted.author.toUtf8();
     const QByteArray note = wanted.note.toUtf8();
     const QByteArray type = wanted.type.toLatin1();
@@ -511,13 +541,8 @@ bool PdfFile::apply(MarkEdit &edit) {
         quads.push_back(fz_quad_from_rect(toFitz(rect)));
         around = fz_union_rect(around, toFitz(rect));
     }
-
-    const bool done = guarded([&] {
+    return guarded([&] {
         fz_rect rect;
-        if (edit.kind == MarkEdit::Remove) {
-            pdf_delete_annot(m_context, page, target);
-            return;
-        }
         if (edit.kind == MarkEdit::Add) {
             target = pdf_create_annot(m_context, page, pdf_annot_type_from_string(m_context, type.constData()));
             if (quads.empty())
@@ -543,25 +568,6 @@ bool PdfFile::apply(MarkEdit &edit) {
         pdf_update_annot(m_context, target);
         keepRect(m_context, target, rect);
     });
-    if (done && edit.kind == MarkEdit::Add) {
-        QRectF raw;
-        guarded([&] { raw = rawRect(m_context, target); });
-        const QString id = MarkIds::fullId(wanted.page, wanted.type, raw);
-        int copies = 0;
-        for (pdf_annot *annot = pdf_first_annot(m_context, page); annot; annot = pdf_next_annot(m_context, annot)) {
-            const char *other = "";
-            guarded([&] {
-                other = pdf_string_from_annot_type(m_context, pdf_annot_type(m_context, annot));
-                raw = rawRect(m_context, annot);
-            });
-            copies += MarkIds::fullId(wanted.page, QString::fromLatin1(other), raw) == id;
-            if (annot == target)
-                break;
-        }
-        edit.mark.id = copies > 1 ? QStringLiteral("%1-%2").arg(id).arg(copies) : id;
-    }
-    fz_drop_page(m_context, &page->super);
-    return done;
 }
 
 bool PdfFile::edit(const QString &path, QList<MarkEdit> &edits, QString *error) {

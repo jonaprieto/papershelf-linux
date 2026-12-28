@@ -133,37 +133,7 @@ Document::Document(const QString &path, const QString &documentId, Settings &set
       m_highlighters(highlighters), m_worker(new DocumentWorker(path)) {
     m_worker->moveToThread(&m_thread);
     connect(&m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
-    connect(m_worker, &DocumentWorker::opened, this, [this](const DocumentFacts &facts) {
-        const bool again = m_revision > 0;
-        m_facts = facts;
-        m_locked = false;
-        m_error.clear();
-        ++m_revision;
-        m_tops.clear();
-        m_widest = 1;
-        double top = 0;
-        for (const QSizeF &size : std::as_const(m_facts.sizes)) {
-            m_tops.append(top);
-            top += size.height();
-            m_widest = std::max(m_widest, size.width());
-        }
-        m_tops.append(top);
-        m_pages.clear();
-        m_wanted.clear();
-        m_page = std::clamp(m_page, 0, std::max(0, pageCount() - 1));
-        setSelection({}, {});
-        setMarks(facts.marks);
-        emit loaded();
-        emit textChanged();
-        emit pageChanged();
-        if (again) {
-            m_undo.clear();
-            m_redo.clear();
-            if (!m_findText.isEmpty())
-                find(m_findText);
-            emit changedOnDisk();
-        }
-    });
+    connect(m_worker, &DocumentWorker::opened, this, &Document::take);
     connect(m_worker, &DocumentWorker::refused, this, [this](bool locked, const QString &error) {
         m_locked = locked;
         m_error = error;
@@ -175,40 +145,7 @@ Document::Document(const QString &path, const QString &documentId, Settings &set
         ++m_textRevision;
         emit textChanged();
     });
-    connect(m_worker, &DocumentWorker::edited, this, [this](const QList<MarkEdit> &edits, const QList<Mark> &marks, int reason) {
-        m_pendingEdits.remove(0, std::min(edits.size(), m_pendingEdits.size()));
-        --m_saving;
-        QList<MarkEdit> back;
-        for (const MarkEdit &edit : edits)
-            back.prepend(edit.inverse());
-        if (reason == Undo) {
-            m_redo.append(back);
-        } else {
-            m_undo.append(back);
-            if (m_undo.size() > undoDepth)
-                m_undo.removeFirst();
-            if (reason == Do)
-                m_redo.clear();
-        }
-        ++m_revision;
-        QString select = m_selectedMark;
-        for (const MarkEdit &edit : edits)
-            if (edit.kind == MarkEdit::Add)
-                select = edit.mark.id;
-        setMarks(marks);
-        setSelectedMark(findMark(select) ? select : QString());
-        emit loaded();
-        emit marksWritten();
-        if (m_saving == 0 && m_steps < 0) {
-            ++m_steps;
-            undo();
-        } else if (m_saving == 0 && m_steps > 0) {
-            --m_steps;
-            redo();
-        }
-        if (m_saving == 0)
-            emit idle();
-    });
+    connect(m_worker, &DocumentWorker::edited, this, &Document::finishEdits);
     connect(m_worker, &DocumentWorker::editFailed, this, [this](const QString &error) {
         m_pendingEdits.clear();
         m_steps = 0;
@@ -218,22 +155,7 @@ Document::Document(const QString &path, const QString &documentId, Settings &set
         if (m_saving == 0)
             emit idle();
     });
-    connect(m_worker, &DocumentWorker::found, this, [this](int serial, const QList<FindHit> &hits, bool done) {
-        if (serial != m_worker->findSerial)
-            return;
-        for (const FindHit &hit : hits)
-            m_hitMaps.append(QVariantMap{{"page", hit.page}, {"label", pageLabel(hit.page)}, {"snippet", hit.snippet}});
-        m_hits.append(hits);
-        m_finding = !done;
-        emit hitsChanged();
-        if (m_hit >= 0)
-            return;
-        const auto ahead = std::find_if(m_hits.cbegin(), m_hits.cend(), [this](const FindHit &hit) { return hit.page >= m_page; });
-        if (ahead != m_hits.cend())
-            goToHit(int(ahead - m_hits.cbegin()));
-        else if (done)
-            goToHit(0);
-    });
+    connect(m_worker, &DocumentWorker::found, this, &Document::addHits);
     connect(&m_highlighters, &Highlighters::changed, this, [this] {
         describeMarks();
         emit stylesChanged();
@@ -247,6 +169,90 @@ Document::Document(const QString &path, const QString &documentId, Settings &set
             QMetaObject::invokeMethod(m_worker, &DocumentWorker::watch, m_settings.value(key).toBool());
         }
     });
+}
+
+void Document::take(const DocumentFacts &facts) {
+    const bool again = m_revision > 0;
+    m_facts = facts;
+    m_locked = false;
+    m_error.clear();
+    ++m_revision;
+    m_tops.clear();
+    m_widest = 1;
+    double top = 0;
+    for (const QSizeF &size : std::as_const(m_facts.sizes)) {
+        m_tops.append(top);
+        top += size.height();
+        m_widest = std::max(m_widest, size.width());
+    }
+    m_tops.append(top);
+    m_pages.clear();
+    m_wanted.clear();
+    m_page = std::clamp(m_page, 0, std::max(0, pageCount() - 1));
+    setSelection({}, {});
+    setMarks(facts.marks);
+    emit loaded();
+    emit textChanged();
+    emit pageChanged();
+    if (again) {
+        m_undo.clear();
+        m_redo.clear();
+        if (!m_findText.isEmpty())
+            find(m_findText);
+        emit changedOnDisk();
+    }
+}
+
+void Document::finishEdits(const QList<MarkEdit> &edits, const QList<Mark> &marks, int reason) {
+    m_pendingEdits.remove(0, std::min(edits.size(), m_pendingEdits.size()));
+    --m_saving;
+    QList<MarkEdit> back;
+    for (const MarkEdit &edit : edits)
+        back.prepend(edit.inverse());
+    if (reason == Undo) {
+        m_redo.append(back);
+    } else {
+        m_undo.append(back);
+        if (m_undo.size() > undoDepth)
+            m_undo.removeFirst();
+        if (reason == Do)
+            m_redo.clear();
+    }
+    ++m_revision;
+    QString select = m_selectedMark;
+    for (const MarkEdit &edit : edits)
+        if (edit.kind == MarkEdit::Add)
+            select = edit.mark.id;
+    setMarks(marks);
+    setSelectedMark(findMark(select) ? select : QString());
+    emit loaded();
+    emit marksWritten();
+    if (m_saving == 0 && m_steps < 0) {
+        ++m_steps;
+        undo();
+    } else if (m_saving == 0 && m_steps > 0) {
+        --m_steps;
+        redo();
+    }
+    if (m_saving == 0)
+        emit idle();
+}
+
+void Document::addHits(int serial, const QList<FindHit> &hits, bool done) {
+    if (serial != m_worker->findSerial)
+        return;
+    for (const FindHit &hit : hits)
+        m_hitMaps.append(QVariantMap{{"page", hit.page}, {"label", pageLabel(hit.page)}, {"snippet", hit.snippet}});
+    m_hits.append(hits);
+    m_finding = !done;
+    emit hitsChanged();
+    if (m_hit >= 0)
+        return;
+    const auto ahead = std::find_if(m_hits.cbegin(), m_hits.cend(), [this](const FindHit &hit) { return hit.page >= m_page; });
+    if (ahead != m_hits.cend())
+        goToHit(int(ahead - m_hits.cbegin()));
+    else if (done)
+        goToHit(0);
 }
 
 void Document::start(int page) {
@@ -637,6 +643,18 @@ void Document::highlight(const QString &styleId, const QString &note) {
     perform(edits, Do);
 }
 
+MarkEdit Document::editOf(MarkEdit::Kind kind, const Mark &mark) {
+    MarkEdit edit{kind, mark, mark};
+    edit.mark.modified = QDateTime::currentDateTime();
+    return edit;
+}
+
+void Document::writeThread(const Mark &mark, const Thread &thread) {
+    MarkEdit edit = editOf(MarkEdit::Note, mark);
+    edit.mark.note = Notes::compose(thread);
+    perform({edit}, Do);
+}
+
 void Document::recolour(const QString &markId, const QString &styleId) {
     const Mark *mark = findMark(markId);
     if (!mark)
@@ -644,9 +662,8 @@ void Document::recolour(const QString &markId, const QString &styleId) {
     for (const HighlightStyle &style : m_highlighters.resolved(scopes())) {
         if (style.id != styleId || style.colour.rgb() == mark->colour.rgb())
             continue;
-        MarkEdit edit{MarkEdit::Recolour, *mark, *mark};
+        MarkEdit edit = editOf(MarkEdit::Recolour, *mark);
         edit.mark.colour = style.colour;
-        edit.mark.modified = QDateTime::currentDateTime();
         m_settings.set("lastHighlighter", styleId);
         perform({edit}, Do);
     }
@@ -660,18 +677,14 @@ void Document::setNote(const QString &markId, const QString &body) {
     if (thread.body == body.trimmed())
         return;
     thread.body = body;
-    MarkEdit edit{MarkEdit::Note, *mark, *mark};
-    edit.mark.note = Notes::compose(thread);
-    edit.mark.modified = QDateTime::currentDateTime();
-    perform({edit}, Do);
+    writeThread(*mark, thread);
 }
 
 void Document::reply(const QString &markId, const QString &text, const QString &author) {
     const Mark *mark = findMark(markId);
     if (!mark || text.trimmed().isEmpty())
         return;
-    MarkEdit edit{MarkEdit::Note, *mark, *mark};
-    edit.mark.modified = QDateTime::currentDateTime();
+    MarkEdit edit = editOf(MarkEdit::Note, *mark);
     edit.mark.note = Notes::withReply(mark->note, author.isEmpty() ? signature() : author, text, edit.mark.modified);
     perform({edit}, Do);
 }
@@ -684,10 +697,7 @@ void Document::removeReply(const QString &markId, int index) {
     if (index < 0 || index >= thread.replies.size())
         return;
     thread.replies.removeAt(index);
-    MarkEdit edit{MarkEdit::Note, *mark, *mark};
-    edit.mark.note = Notes::compose(thread);
-    edit.mark.modified = QDateTime::currentDateTime();
-    perform({edit}, Do);
+    writeThread(*mark, thread);
 }
 
 void Document::deleteMark(const QString &markId) {

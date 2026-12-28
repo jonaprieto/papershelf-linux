@@ -540,13 +540,18 @@ int Library::readingPage(const QString &path) {
     return find.next() ? int(find.number(0)) : 0;
 }
 
-bool Library::saveReadingPage(const QString &path, int page, int pageCount) {
+QString Library::documentFor(const QString &path) {
+    const QString known = documentAt(path);
+    if (!known.isEmpty())
+        return known;
     Paper paper;
     paper.path = path;
+    return ensureDocument(paper);
+}
+
+bool Library::saveReadingPage(const QString &path, int page, int pageCount) {
     return transaction([&] {
-        QString id = documentAt(path);
-        if (id.isEmpty())
-            id = ensureDocument(paper);
+        const QString id = documentFor(path);
         return !id.isEmpty() &&
                Statement(*this, R"sql(INSERT INTO reading_positions(document_id, page, page_count, updated_at) VALUES(?, ?, ?, ?)
 ON CONFLICT(document_id) DO UPDATE SET page = excluded.page, page_count = excluded.page_count, updated_at = excluded.updated_at)sql")
@@ -569,13 +574,9 @@ WHERE l.path = ? ORDER BY b.page, b.created_at)sql");
 }
 
 bool Library::addBookmark(const QString &path, int page, const QString &label) {
-    Paper paper;
-    paper.path = path;
     const QString stamp = now();
     return transaction([&] {
-        QString id = documentAt(path);
-        if (id.isEmpty())
-            id = ensureDocument(paper);
+        const QString id = documentFor(path);
         return !id.isEmpty() &&
                Statement(*this, "INSERT OR IGNORE INTO bookmarks(document_id, page, label, created_at, updated_at) VALUES(?, ?, ?, ?, ?)")
                    .bind(id)
@@ -619,12 +620,8 @@ JOIN locations l ON l.document_id = d.document_id ORDER BY t.name)sql");
 }
 
 bool Library::changeTags(const QString &path, const QStringList &add, const QStringList &remove) {
-    Paper paper;
-    paper.path = path;
     return transaction([&] {
-        QString id = documentAt(path);
-        if (id.isEmpty())
-            id = ensureDocument(paper);
+        const QString id = documentFor(path);
         if (id.isEmpty())
             return false;
         for (const QString &wanted : add) {
@@ -682,12 +679,8 @@ QHash<QString, KeptEntry> Library::allBibtex() {
 }
 
 bool Library::saveBibtex(const QString &path, const QString &entry, const QString &origin) {
-    Paper paper;
-    paper.path = path;
     return transaction([&] {
-        QString id = documentAt(path);
-        if (id.isEmpty())
-            id = ensureDocument(paper);
+        const QString id = documentFor(path);
         return !id.isEmpty() && Statement(*this, R"sql(INSERT INTO bibtex_entries(document_id, entry, origin, updated_at) VALUES(?, ?, ?, ?)
 ON CONFLICT(document_id) DO UPDATE SET entry = excluded.entry, origin = excluded.origin, updated_at = excluded.updated_at)sql")
                                     .bind(id)
