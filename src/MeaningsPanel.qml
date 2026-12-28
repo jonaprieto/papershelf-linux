@@ -18,9 +18,28 @@ Panel {
         LayoutMirroring.enabled: panel.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        Label { Layout.fillWidth: true; text: qsTr("What the colours mean here"); font.pixelSize: 17; font.bold: true; wrapMode: Text.Wrap }
+        Label {
+            Layout.fillWidth: true
+            text: qsTr("What the colours mean here")
+            font.pixelSize: 17
+            font.bold: true
+            wrapMode: Text.Wrap
+        }
         Choice {
-            model: [{ id: "document", text: qsTr("This paper") }, { id: "folder", text: qsTr("This folder") }, { id: "library", text: qsTr("Every paper") }]
+            model: [
+                {
+                    id: "document",
+                    text: qsTr("This paper")
+                },
+                {
+                    id: "folder",
+                    text: qsTr("This folder")
+                },
+                {
+                    id: "library",
+                    text: qsTr("Every paper")
+                }
+            ]
             value: panel.level
             onPicked: id => panel.level = id
         }
@@ -36,6 +55,11 @@ Panel {
             scope: panel.scope
             scopes: panel.level === "library" ? [""] : panel.level === "folder" ? panel.all.filter(scope => !scope.startsWith("document:")) : panel.all
         }
-        Btn { Layout.alignment: Qt.AlignRight; primary: true; text: qsTr("Done"); onClicked: panel.close() }
+        Btn {
+            Layout.alignment: Qt.AlignRight
+            primary: true
+            text: qsTr("Done")
+            onClicked: panel.close()
+        }
     }
 }

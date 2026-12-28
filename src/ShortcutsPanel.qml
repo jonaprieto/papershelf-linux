@@ -17,10 +17,29 @@ Panel {
 
         RowLayout {
             Layout.fillWidth: true
-            Label { Layout.fillWidth: true; text: qsTr("Keyboard shortcuts"); font.pixelSize: 17; font.bold: true }
-            Btn { text: qsTr("Change them"); onClicked: { panel.close(); win.openSettings("keyboard") } }
-            IconBtn { glyph: "close"; tip: qsTr("Close"); onClicked: panel.close() }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Keyboard shortcuts")
+                font.pixelSize: 17
+                font.bold: true
+            }
+            Btn {
+                text: qsTr("Change them")
+                onClicked: {
+                    panel.close();
+                    win.openSettings("keyboard");
+                }
+            }
+            IconBtn {
+                glyph: "close"
+                tip: qsTr("Close")
+                onClicked: panel.close()
+            }
         }
-        KeyList { Layout.fillWidth: true; Layout.fillHeight: true; focus: true }
+        KeyList {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            focus: true
+        }
     }
 }

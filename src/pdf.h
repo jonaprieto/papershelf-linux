@@ -79,7 +79,7 @@ struct DocumentInfo {
 namespace MarkIds {
 QString fullId(int page, const QString &type, const QRectF &pdfRect);
 void assignShortIds(QList<Mark> &marks);
-}
+} // namespace MarkIds
 
 // One open document. Not shared between threads: each thread opens its own.
 class PdfFile {

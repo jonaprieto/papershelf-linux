@@ -23,7 +23,14 @@ TextArea {
     }
 
     Label {
-        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 8; leftMargin: 10; rightMargin: 10 }
+        anchors {
+            left: parent.left
+            right: parent.right
+            top: parent.top
+            topMargin: 8
+            leftMargin: 10
+            rightMargin: 10
+        }
         visible: area.text === "" && area.preeditText === ""
         text: area.hint
         font: area.font

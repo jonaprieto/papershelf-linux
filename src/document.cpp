@@ -34,7 +34,7 @@ QString realName() {
 
 constexpr int undoDepth = 32;
 
-}
+} // namespace
 
 void DocumentWorker::open() {
     m_stamp = PdfFile::stamp(m_path);
@@ -111,7 +111,11 @@ void DocumentWorker::find(const QString &text, int serial) {
         for (const auto &[from, to] : words.find(text)) {
             const QString before = words.passage(std::max(0, from - 40), from - 1);
             const QString after = words.passage(to + 1, to + 60);
-            const auto joined = [&](int left, int right) { return left >= 0 && right < words.text.size() && words.text[left].isLetterOrNumber() && words.text[right].isLetterOrNumber() ? "" : " "; };
+            const auto joined = [&](int left, int right) {
+                return left >= 0 && right < words.text.size() && words.text[left].isLetterOrNumber() && words.text[right].isLetterOrNumber()
+                           ? ""
+                           : " ";
+            };
             batch.append({page, words.lineRects(from, to),
                           (before + joined(from - 1, from) + words.passage(from, to) + joined(to, to + 1) + after).trimmed()});
         }
@@ -316,7 +320,8 @@ void Document::setTitle(const QString &title) {
 QString Document::whyNoMarks() const {
     if (!ready() || canMark())
         return {};
-    return m_facts.encrypted ? tr("Papers with a password can be read, but not marked.") : tr("This file is read-only, so it can't be marked.");
+    return m_facts.encrypted ? tr("Papers with a password can be read, but not marked.")
+                             : tr("This file is read-only, so it can't be marked.");
 }
 
 QVariantList Document::outline() const {
@@ -371,7 +376,11 @@ QString Document::pageSource(int page, double scale, const QString &colour) cons
     if (!ready())
         return {};
     return QStringLiteral("image://page/%1-%2/%3/%4/%5/%6")
-        .arg(QString::number(quintptr(this), 36)).arg(m_revision).arg(page).arg(scale, 0, 'f', 3).arg(colour, QString::fromLatin1(QUrl::toPercentEncoding(m_path)));
+        .arg(QString::number(quintptr(this), 36))
+        .arg(m_revision)
+        .arg(page)
+        .arg(scale, 0, 'f', 3)
+        .arg(colour, QString::fromLatin1(QUrl::toPercentEncoding(m_path)));
 }
 
 void Document::wantPage(int page) {
@@ -526,12 +535,22 @@ void Document::describeMarks() {
         for (const Reply &reply : thread.replies)
             replies.append(QVariantMap{{"author", reply.author}, {"when", reply.when}, {"text", reply.text}});
         const bool known = !style.id.isEmpty();
-        m_markMaps.append(QVariantMap{
-            {"id", mark.id}, {"shortId", mark.shortId}, {"page", mark.page}, {"label", pageLabel(mark.page)}, {"type", mark.type},
-            {"colour", mark.colour.isValid() ? mark.colour : QColor(Qt::gray)}, {"styleId", style.id},
-            {"meaning", known ? style.meaning : QString()}, {"quoted", mark.quoted}, {"note", thread.body}, {"replies", replies},
-            {"author", mark.author}, {"mine", mark.author.isEmpty() || mark.author == me || mark.author == realName()},
-            {"modified", mark.modified}, {"rects", toList(mark.rects)}, {"removable", mark.type != "Ink" && mark.type != "FreeText"}});
+        m_markMaps.append(QVariantMap{{"id", mark.id},
+                                      {"shortId", mark.shortId},
+                                      {"page", mark.page},
+                                      {"label", pageLabel(mark.page)},
+                                      {"type", mark.type},
+                                      {"colour", mark.colour.isValid() ? mark.colour : QColor(Qt::gray)},
+                                      {"styleId", style.id},
+                                      {"meaning", known ? style.meaning : QString()},
+                                      {"quoted", mark.quoted},
+                                      {"note", thread.body},
+                                      {"replies", replies},
+                                      {"author", mark.author},
+                                      {"mine", mark.author.isEmpty() || mark.author == me || mark.author == realName()},
+                                      {"modified", mark.modified},
+                                      {"rects", toList(mark.rects)},
+                                      {"removable", mark.type != "Ink" && mark.type != "FreeText"}});
     }
 }
 

@@ -19,7 +19,9 @@ class NamingTests : public QObject {
         return paper;
     }
 
-    static QString name(const Paper &paper, const NameStyle &style, const QString &bibtex = {}) { return Naming::propose(paper, bibtex, style).to; }
+    static QString name(const Paper &paper, const NameStyle &style, const QString &bibtex = {}) {
+        return Naming::propose(paper, bibtex, style).to;
+    }
 
     static void put(const QString &path, const QByteArray &bytes = "x") {
         QDir().mkpath(QFileInfo(path).absolutePath());
@@ -69,7 +71,8 @@ private slots:
         QCOMPARE(name(order, {.pattern = "[author:surname]-[year]-[title]"}), "birkhoff-1940-the-theory-of-order-a-primer.pdf");
         QCOMPARE(name(order, {.pattern = "[year]-[title:max14]"}), "1940-the-theory-of.pdf");
         QCOMPARE(name(order, {.pattern = "[title]", .noArticles = true}), "theory-of-order-a-primer.pdf");
-        QCOMPARE(name(order, {.pattern = "[author:initials:upper] [title:titlecase]", .letters = "keep", .separator = "space"}), "ABPVDB The Theory Of Order A Primer.pdf");
+        QCOMPARE(name(order, {.pattern = "[author:initials:upper] [title:titlecase]", .letters = "keep", .separator = "space"}),
+                 "ABPVDB The Theory Of Order A Primer.pdf");
         QCOMPARE(name(order, {.pattern = "[title]", .longest = 12}), "the-theory.pdf");
         const Paper bare = paper("/shelf/x.pdf", "Order");
         const NewName made = Naming::propose(bare, {}, {.pattern = "[author:surname]-[year]-[title]"});
@@ -77,14 +80,16 @@ private slots:
         QCOMPARE(made.missing, (QStringList{"author", "year"}));
         QCOMPARE(name(paper("/shelf/x.pdf", "Ángulos y ñandúes"), {.pattern = "[title]", .noAccents = true}), "angulos-y-nandues.pdf");
         QCOMPARE(name(paper("/shelf/x.pdf", "Größe — 数学 x"), {.pattern = "[title]", .ascii = true}), "gr-e-x.pdf");
-        QCOMPARE(name(paper("/shelf/x.pdf", "Hilbert's 10th (solved)"), {.pattern = "[title]", .noSymbols = true}), "hilberts-10th-solved.pdf");
+        QCOMPARE(name(paper("/shelf/x.pdf", "Hilbert's 10th (solved)"), {.pattern = "[title]", .noSymbols = true}),
+                 "hilberts-10th-solved.pdf");
         QCOMPARE(name(paper("/shelf/x.pdf", "Order"), {.pattern = "\\[draft\\] [titel] [title]"}), "[draft] [titel] order.pdf");
         QCOMPARE(Naming::unknown("\\[draft\\] [titel] [title:big] [title]"), (QStringList{"[titel]", "[title:big]"}));
     }
 
     void aKeptCitationKnowsMoreThanTheFile() {
         const NameStyle style{.pattern = "[author:surname]-[year]-[journal]-[title]"};
-        const QString entry = "@article{g, author={G{\\\"o}del, Kurt and Other, A.}, title={{\\\"U}ber {F}ormal \\& Unentscheidbare}, journal={Monatshefte}, year={1931}}";
+        const QString entry =
+            "@article{g, author={G{\\\"o}del, Kurt and Other, A.}, title={{\\\"U}ber {F}ormal \\& Unentscheidbare}, journal={Monatshefte}, year={1931}}";
         Paper scan = paper("/shelf/x.pdf", "microfilm 7", "scanner", 2004);
         QCOMPARE(name(scan, style, entry), "gödel-1931-monatshefte-über-formal-&-unentscheidbare.pdf");
         scan.edited = true;

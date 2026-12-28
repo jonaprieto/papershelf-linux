@@ -1,9 +1,9 @@
 #include <QtTest>
 
 #include <QClipboard>
-#include <QQmlApplicationEngine>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -50,7 +50,8 @@ struct App {
         QStringList lines;
         for (int i = 1; i <= 40; ++i)
             lines.append(QStringLiteral("Line %1 of the proof about lattices").arg(i));
-        writeSample(shelf("logic/order.pdf"), {"Order Theory", "Ada Birkhoff", {lines, {"Second page speaks of filters"}, {"Third page"}, {"Fourth page"}}});
+        writeSample(shelf("logic/order.pdf"),
+                    {"Order Theory", "Ada Birkhoff", {lines, {"Second page speaks of filters"}, {"Third page"}, {"Fourth page"}}});
         writeSample(shelf("sets.pdf"), {"Naive Sets", "Paul H", {{"Sets have elements"}, {"The zebra axiom"}}});
         writeSample(shelf("types.pdf"), {"Type Systems", "Per M", {{"Types have terms"}}});
     }
@@ -103,7 +104,8 @@ struct App {
         const bool settled = QTest::qWaitFor([&] {
             QTest::qWait(25);
             const auto *target = at(name);
-            const QPoint now = target && target->isVisible() ? target->mapToScene({target->width() / 2, target->height() / 2}).toPoint() : QPoint(-1, -1);
+            const QPoint now =
+                target && target->isVisible() ? target->mapToScene({target->width() / 2, target->height() / 2}).toPoint() : QPoint(-1, -1);
             still = now == last && now != QPoint(-1, -1) ? still + 1 : 0;
             last = now;
             return still > 4;
@@ -153,7 +155,7 @@ struct App {
     }
 };
 
-}
+} // namespace
 
 class WindowTests : public QObject {
     Q_OBJECT
@@ -204,7 +206,8 @@ private slots:
         app.press('2');
         QTRY_COMPARE(app.saved("logic/order.pdf").size(), 1);
         QTRY_COMPARE(app.backend->current()->marks().size(), 1);
-        QCOMPARE(app.saved("logic/order.pdf")[0].colour.name().toUpper(), app.backend->current()->styles()[1].toMap()["colour"].value<QColor>().name().toUpper());
+        QCOMPARE(app.saved("logic/order.pdf")[0].colour.name().toUpper(),
+                 app.backend->current()->styles()[1].toMap()["colour"].value<QColor>().name().toUpper());
 
         app.press('n');
         QTRY_VERIFY(app.at("noteBox") && app.at("noteBox")->hasActiveFocus());
@@ -215,7 +218,8 @@ private slots:
         QTRY_VERIFY(!app.at("noteBox"));
 
         app.press('4');
-        QTRY_COMPARE(app.saved("logic/order.pdf")[0].colour.name().toUpper(), app.backend->current()->styles()[3].toMap()["colour"].value<QColor>().name().toUpper());
+        QTRY_COMPARE(app.saved("logic/order.pdf")[0].colour.name().toUpper(),
+                     app.backend->current()->styles()[3].toMap()["colour"].value<QColor>().name().toUpper());
         QTRY_VERIFY(!app.backend->current()->saving());
         app.press(Qt::Key_Z, Qt::ControlModifier);
         app.press(Qt::Key_Z, Qt::ControlModifier);
@@ -293,7 +297,8 @@ private slots:
         app.papers();
         app.start();
         QVERIFY(app.open("logic/order.pdf"));
-        const QList<QPair<QString, QString>> panels{{"palette", "palette"}, {"shortcuts", "help"}, {"openSettings", "settings"}, {"editDetails", "details"}, {"askPaper", "ask"}, {"meanings", "meanings"}};
+        const QList<QPair<QString, QString>> panels{{"palette", "palette"},     {"shortcuts", "help"}, {"openSettings", "settings"},
+                                                    {"editDetails", "details"}, {"askPaper", "ask"},   {"meanings", "meanings"}};
         for (const auto &[command, name] : panels) {
             QMetaObject::invokeMethod(app.window, "run", Q_ARG(QVariant, command));
             QTRY_VERIFY2(app.shown(name), qPrintable(name));
@@ -417,7 +422,8 @@ private slots:
         auto *swatch = app.at("swatch2");
         QTest::mouseMove(app.window, swatch->mapToScene({15, 16}).toPoint());
         QTRY_VERIFY_WITH_TIMEOUT(app.at("markHint")->isVisible(), 200);
-        QVERIFY(app.at("markHint")->property("text").toString().contains(app.backend->current()->styles()[2].toMap()["meaning"].toString()));
+        QVERIFY(
+            app.at("markHint")->property("text").toString().contains(app.backend->current()->styles()[2].toMap()["meaning"].toString()));
         QVERIFY(app.at("markHint")->mapToScene({}).y() > app.at("markBar")->mapToScene({}).y() + app.at("markBar")->height());
         QTest::mouseMove(app.window, {5, 300});
         QTRY_VERIFY(!app.at("markHint")->isVisible());
@@ -570,7 +576,9 @@ private slots:
         app.backend->addSources({app.dir.filePath("shelf")});
         QTRY_COMPARE(app.backend->shelf()->count(), 3);
         QTRY_COMPARE(app.backend->stage(), "");
-        const QString path = app.at("grid")->property("currentIndex").toInt() >= 0 ? app.backend->shelf()->at(app.at("grid")->property("currentIndex").toInt())["path"].toString() : QString();
+        const QString path = app.at("grid")->property("currentIndex").toInt() >= 0
+                                 ? app.backend->shelf()->at(app.at("grid")->property("currentIndex").toInt())["path"].toString()
+                                 : QString();
 
         app.press('t');
         QTRY_VERIFY(app.shown("tagPanel"));
@@ -731,11 +739,16 @@ private slots:
         app.papers();
         app.start();
         QStringList asked;
-        app.backend->citations()->lookup().setFetch([&](const QNetworkRequest &request, const std::function<void(const Lookup::Reply &)> &then) {
+        app.backend->citations()->lookup().setFetch([&](const QNetworkRequest &request,
+                                                        const std::function<void(const Lookup::Reply &)> &then) {
             asked.append(request.url().host());
             const bool order = request.url().query(QUrl::FullyDecoded).contains("Order");
-            then({200, QByteArray(R"({"message":{"items":[{"type":"journal-article","title":["Order Theory"],"author":[{"given":"Ada","family":"Birkhoff"}],"issued":{"date-parts":[[1940]]},"container-title":["Algebra Notes"],"DOI":"10.1/x"}]}})")
-                             .replace(order ? "" : "Order Theory", order ? "" : "Elsewhere"), 0});
+            then(
+                {200,
+                 QByteArray(
+                     R"({"message":{"items":[{"type":"journal-article","title":["Order Theory"],"author":[{"given":"Ada","family":"Birkhoff"}],"issued":{"date-parts":[[1940]]},"container-title":["Algebra Notes"],"DOI":"10.1/x"}]}})")
+                     .replace(order ? "" : "Order Theory", order ? "" : "Elsewhere"),
+                 0});
         });
         app.backend->citations()->setPause(1);
         QSignalSpy said(app.backend.get(), &Backend::message);
@@ -943,8 +956,9 @@ private slots:
         App app;
         app.papers();
         write(app.dir.filePath("bin/omarchy"), "#!/bin/bash\n[ \"$1\" = default ] && echo claude || echo '[]'\n");
-        write(app.dir.filePath("bin/omarchy-agent-account-exec"),
-              "#!/bin/bash\ncat > \"$(dirname \"$0\")/asked\"\necho '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"It lists elements.\"}'\n");
+        write(
+            app.dir.filePath("bin/omarchy-agent-account-exec"),
+            "#!/bin/bash\ncat > \"$(dirname \"$0\")/asked\"\necho '{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"It lists elements.\"}'\n");
         write(app.dir.filePath("bin/claude"), "#!/bin/bash\n");
         for (const QString name : {"omarchy", "omarchy-agent-account-exec", "claude"})
             QFile::setPermissions(app.dir.filePath("bin/" + name), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);

@@ -31,14 +31,42 @@ ListView {
         focusPolicy: Qt.NoFocus
         Accessible.name: modelData ? modelData.title : ""
         onClicked: backend.currentIndex = place
-        background: Rectangle { radius: Math.min(6, theme.radius); color: tab.shown ? theme.raised : tab.hovered ? theme.sunken : "transparent"; border.color: tab.current ? theme.line : "transparent" }
+        background: Rectangle {
+            radius: Math.min(6, theme.radius)
+            color: tab.shown ? theme.raised : tab.hovered ? theme.sunken : "transparent"
+            border.color: tab.current ? theme.line : "transparent"
+        }
         contentItem: RowLayout {
             spacing: 2
-            Label { Layout.fillWidth: true; Layout.leftMargin: 8; text: tab.modelData ? tab.modelData.title : ""; elide: Text.ElideRight; font.pixelSize: 12; opacity: tab.current ? 1 : 0.7 }
-            IconBtn { glyph: "close"; size: 11; implicitWidth: 22; implicitHeight: 22; visible: tab.hovered || tab.current; tip: qsTr("Close"); onClicked: backend.closeTab(tab.place) }
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                text: tab.modelData ? tab.modelData.title : ""
+                elide: Text.ElideRight
+                font.pixelSize: 12
+                opacity: tab.current ? 1 : 0.7
+            }
+            IconBtn {
+                glyph: "close"
+                size: 11
+                implicitWidth: 22
+                implicitHeight: 22
+                visible: tab.hovered || tab.current
+                tip: qsTr("Close")
+                onClicked: backend.closeTab(tab.place)
+            }
         }
-        TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: backend.closeTab(tab.place) }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { choices.place = tab.place; choices.popup() } }
+        TapHandler {
+            acceptedButtons: Qt.MiddleButton
+            onTapped: backend.closeTab(tab.place)
+        }
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: {
+                choices.place = tab.place;
+                choices.popup();
+            }
+        }
         ToolTip.visible: hovered
         ToolTip.delay: 700
         ToolTip.text: modelData ? modelData.title + "\n" + backend.shortPath(modelData.path) : ""
@@ -47,9 +75,23 @@ ListView {
     Menu {
         id: choices
         property int place: 0
-        MenuItem { text: backend.split > 0 ? qsTr("Move to the other pane") : qsTr("Read side by side"); enabled: backend.tabs.length > 1; onTriggered: backend.putBeside(choices.place) }
-        MenuItem { text: qsTr("Back to one pane"); enabled: backend.split > 0; onTriggered: backend.joinPanes() }
-        MenuItem { text: qsTr("Close"); onTriggered: backend.closeTab(choices.place) }
-        MenuItem { text: qsTr("Close every tab"); onTriggered: backend.closeAllTabs() }
+        MenuItem {
+            text: backend.split > 0 ? qsTr("Move to the other pane") : qsTr("Read side by side")
+            enabled: backend.tabs.length > 1
+            onTriggered: backend.putBeside(choices.place)
+        }
+        MenuItem {
+            text: qsTr("Back to one pane")
+            enabled: backend.split > 0
+            onTriggered: backend.joinPanes()
+        }
+        MenuItem {
+            text: qsTr("Close")
+            onTriggered: backend.closeTab(choices.place)
+        }
+        MenuItem {
+            text: qsTr("Close every tab")
+            onTriggered: backend.closeAllTabs()
+        }
     }
 }

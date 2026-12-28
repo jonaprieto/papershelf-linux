@@ -19,4 +19,4 @@ bool free(const QString &from, const QString &to);
 QString move(const QString &from, const QString &to);
 QString trash(const QString &path);
 
-}
+} // namespace Files

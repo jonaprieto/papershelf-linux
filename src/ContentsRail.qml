@@ -14,12 +14,19 @@ Rectangle {
     color: theme.background
 
     function find() {
-        backend.settings.contentsMode = "find"
-        backend.settings.contentsShown = true
-        Qt.callLater(() => { findField.forceActiveFocus(); findField.selectAll() })
+        backend.settings.contentsMode = "find";
+        backend.settings.contentsShown = true;
+        Qt.callLater(() => {
+            findField.forceActiveFocus();
+            findField.selectAll();
+        });
     }
 
-    function endFind() { doc.find(""); backend.settings.contentsShown = false; leave() }
+    function endFind() {
+        doc.find("");
+        backend.settings.contentsShown = false;
+        leave();
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -31,7 +38,28 @@ Rectangle {
             Layout.margins: 6
             spacing: 2
             Repeater {
-                model: [{ id: "outline", glyph: "contents", tip: qsTr("Outline") }, { id: "pages", glyph: "grid", tip: qsTr("Pages") }, { id: "bookmarks", glyph: "bookmark", tip: qsTr("Bookmarks") }, { id: "find", glyph: "search", tip: qsTr("Find") }]
+                model: [
+                    {
+                        id: "outline",
+                        glyph: "contents",
+                        tip: qsTr("Outline")
+                    },
+                    {
+                        id: "pages",
+                        glyph: "grid",
+                        tip: qsTr("Pages")
+                    },
+                    {
+                        id: "bookmarks",
+                        glyph: "bookmark",
+                        tip: qsTr("Bookmarks")
+                    },
+                    {
+                        id: "find",
+                        glyph: "search",
+                        tip: qsTr("Find")
+                    }
+                ]
                 delegate: IconBtn {
                     required property var modelData
                     glyph: modelData.glyph
@@ -40,7 +68,9 @@ Rectangle {
                     onClicked: modelData.id === "find" ? rail.find() : backend.settings.contentsMode = modelData.id
                 }
             }
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
         }
 
         ListView {
@@ -53,7 +83,8 @@ Rectangle {
             reuseItems: true
             boundsBehavior: Flickable.StopAtBounds
             model: rail.ready ? rail.doc.outline : []
-            onHereChanged: if (here >= 0 && visible) positionViewAtIndex(here, ListView.Contain)
+            onHereChanged: if (here >= 0 && visible)
+                positionViewAtIndex(here, ListView.Contain)
             ScrollBar.vertical: ScrollBar {}
             delegate: AbstractButton {
                 id: entry
@@ -64,13 +95,37 @@ Rectangle {
                 focusPolicy: Qt.NoFocus
                 Accessible.name: modelData.title
                 onClicked: rail.pageChosen(modelData.page)
-                background: Rectangle { color: entry.index === outline.here ? theme.accent : theme.foreground; opacity: entry.index === outline.here ? 0.16 : entry.hovered ? 0.07 : 0 }
+                background: Rectangle {
+                    color: entry.index === outline.here ? theme.accent : theme.foreground
+                    opacity: entry.index === outline.here ? 0.16 : entry.hovered ? 0.07 : 0
+                }
                 contentItem: RowLayout {
-                    Label { Layout.fillWidth: true; Layout.leftMargin: 6 + Math.min(entry.modelData.level, 6) * 12; text: entry.modelData.title; elide: Text.ElideRight; font.pixelSize: 12; font.bold: entry.modelData.level === 0 }
-                    Label { Layout.rightMargin: 8; text: entry.modelData.page >= 0 ? entry.modelData.label : ""; font.pixelSize: 11; opacity: 0.5 }
+                    Label {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 6 + Math.min(entry.modelData.level, 6) * 12
+                        text: entry.modelData.title
+                        elide: Text.ElideRight
+                        font.pixelSize: 12
+                        font.bold: entry.modelData.level === 0
+                    }
+                    Label {
+                        Layout.rightMargin: 8
+                        text: entry.modelData.page >= 0 ? entry.modelData.label : ""
+                        font.pixelSize: 11
+                        opacity: 0.5
+                    }
                 }
             }
-            Label { anchors.centerIn: parent; width: parent.width - 32; visible: rail.ready && outline.count === 0; text: qsTr("This paper has no outline."); wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; opacity: 0.6; font.pixelSize: 12 }
+            Label {
+                anchors.centerIn: parent
+                width: parent.width - 32
+                visible: rail.ready && outline.count === 0
+                text: qsTr("This paper has no outline.")
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                opacity: 0.6
+                font.pixelSize: 12
+            }
         }
 
         ListView {
@@ -104,10 +159,27 @@ Rectangle {
                         asynchronous: true
                         source: rail.ready && rail.doc.revision > 0 ? rail.doc.pageSource(thumb.index, Math.min(0.39, thumb.wide * Screen.devicePixelRatio / thumb.points.width), backend.settings.pageColour) : ""
                     }
-                    Rectangle { anchors.fill: parent; anchors.margins: -2; color: "transparent"; border.width: thumb.ListView.isCurrentItem ? 2 : 1; border.color: thumb.ListView.isCurrentItem ? theme.accent : theme.line }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        color: "transparent"
+                        border.width: thumb.ListView.isCurrentItem ? 2 : 1
+                        border.color: thumb.ListView.isCurrentItem ? theme.accent : theme.line
+                    }
                 }
-                Label { anchors { top: sheet.bottom; topMargin: 4; horizontalCenter: parent.horizontalCenter } text: rail.doc.pageLabel(thumb.index); font.pixelSize: 11; opacity: 0.6 }
-                TapHandler { onTapped: rail.pageChosen(thumb.index) }
+                Label {
+                    anchors {
+                        top: sheet.bottom
+                        topMargin: 4
+                        horizontalCenter: parent.horizontalCenter
+                    }
+                    text: rail.doc.pageLabel(thumb.index)
+                    font.pixelSize: 11
+                    opacity: 0.6
+                }
+                TapHandler {
+                    onTapped: rail.pageChosen(thumb.index)
+                }
             }
         }
 
@@ -125,28 +197,70 @@ Rectangle {
                 property bool editing: false
                 width: ListView.view.width
                 height: 34
-                Rectangle { anchors.fill: parent; color: theme.foreground; opacity: markHover.hovered ? 0.07 : 0 }
-                HoverHandler { id: markHover }
-                TapHandler { onTapped: rail.pageChosen(mark.modelData.page); onDoubleTapped: mark.editing = true }
+                Rectangle {
+                    anchors.fill: parent
+                    color: theme.foreground
+                    opacity: markHover.hovered ? 0.07 : 0
+                }
+                HoverHandler {
+                    id: markHover
+                }
+                TapHandler {
+                    onTapped: rail.pageChosen(mark.modelData.page)
+                    onDoubleTapped: mark.editing = true
+                }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 4
-                    Label { Layout.fillWidth: true; visible: !mark.editing; text: mark.modelData.label; elide: Text.ElideRight; font.pixelSize: 12 }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !mark.editing
+                        text: mark.modelData.label
+                        elide: Text.ElideRight
+                        font.pixelSize: 12
+                    }
                     Field {
                         Layout.fillWidth: true
                         visible: mark.editing
                         implicitHeight: 26
                         text: mark.modelData.label
-                        onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
-                        onAccepted: { mark.editing = false; backend.renameBookmark(mark.modelData.id, text) }
+                        onVisibleChanged: if (visible) {
+                            forceActiveFocus();
+                            selectAll();
+                        }
+                        onAccepted: {
+                            mark.editing = false;
+                            backend.renameBookmark(mark.modelData.id, text);
+                        }
                         Keys.onEscapePressed: mark.editing = false
                     }
-                    Label { text: rail.ready ? rail.doc.pageLabel(mark.modelData.page) : ""; font.pixelSize: 11; opacity: 0.5 }
-                    IconBtn { glyph: "close"; size: 12; implicitWidth: 24; implicitHeight: 24; visible: markHover.hovered; tip: qsTr("Remove the bookmark"); onClicked: backend.removeBookmark(mark.modelData.id) }
+                    Label {
+                        text: rail.ready ? rail.doc.pageLabel(mark.modelData.page) : ""
+                        font.pixelSize: 11
+                        opacity: 0.5
+                    }
+                    IconBtn {
+                        glyph: "close"
+                        size: 12
+                        implicitWidth: 24
+                        implicitHeight: 24
+                        visible: markHover.hovered
+                        tip: qsTr("Remove the bookmark")
+                        onClicked: backend.removeBookmark(mark.modelData.id)
+                    }
                 }
             }
-            Label { anchors.centerIn: parent; width: parent.width - 32; visible: marks.count === 0; text: qsTr("No bookmarks yet. %1 adds one here.").arg(backend.commands.keysOf("toggleBookmark")); wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; opacity: 0.6; font.pixelSize: 12 }
+            Label {
+                anchors.centerIn: parent
+                width: parent.width - 32
+                visible: marks.count === 0
+                text: qsTr("No bookmarks yet. %1 adds one here.").arg(backend.commands.keysOf("toggleBookmark"))
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                opacity: 0.6
+                font.pixelSize: 12
+            }
         }
 
         ColumnLayout {
@@ -163,15 +277,20 @@ Rectangle {
                 hint: qsTr("Find in this paper")
                 text: rail.doc ? rail.doc.findText : ""
                 onTextEdited: typing.restart()
-                Timer { id: typing; interval: 120; onTriggered: if (rail.ready) rail.doc.find(findField.text) }
+                Timer {
+                    id: typing
+                    interval: 120
+                    onTriggered: if (rail.ready)
+                        rail.doc.find(findField.text)
+                }
                 Keys.onReturnPressed: event => {
                     if (rail.ready && typing.running) {
-                        typing.stop()
-                        rail.doc.find(text)
+                        typing.stop();
+                        rail.doc.find(text);
                     } else if (rail.ready && event.modifiers & Qt.ShiftModifier) {
-                        rail.doc.stepHit(-1)
+                        rail.doc.stepHit(-1);
                     }
-                    hits.forceActiveFocus()
+                    hits.forceActiveFocus();
                 }
                 Keys.onDownPressed: rail.doc.stepHit(1)
                 Keys.onUpPressed: rail.doc.stepHit(-1)
@@ -187,22 +306,42 @@ Rectangle {
                     opacity: 0.6
                     text: !rail.ready || rail.doc.findText === "" ? "" : rail.doc.hits.length > 0 ? qsTr("%1 of %2").arg(rail.doc.hit + 1).arg(rail.doc.hits.length) : rail.doc.finding ? qsTr("Looking") : qsTr("Not found")
                 }
-                IconBtn { glyph: "up"; size: 14; implicitWidth: 26; implicitHeight: 26; tip: qsTr("Previous match"); onClicked: rail.doc.stepHit(-1) }
-                IconBtn { glyph: "down"; size: 14; implicitWidth: 26; implicitHeight: 26; tip: qsTr("Next match"); onClicked: rail.doc.stepHit(1) }
+                IconBtn {
+                    glyph: "up"
+                    size: 14
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    tip: qsTr("Previous match")
+                    onClicked: rail.doc.stepHit(-1)
+                }
+                IconBtn {
+                    glyph: "down"
+                    size: 14
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    tip: qsTr("Next match")
+                    onClicked: rail.doc.stepHit(1)
+                }
             }
             ListView {
                 id: hits
                 objectName: "hits"
-                readonly property var ways: ({ [Qt.Key_J]: 1, [Qt.Key_Down]: 1, [Qt.Key_Return]: 1, [Qt.Key_K]: -1, [Qt.Key_Up]: -1 })
+                readonly property var ways: ({
+                        [Qt.Key_J]: 1,
+                        [Qt.Key_Down]: 1,
+                        [Qt.Key_Return]: 1,
+                        [Qt.Key_K]: -1,
+                        [Qt.Key_Up]: -1
+                    })
                 Keys.onShortcutOverride: event => event.accepted = event.modifiers === Qt.NoModifier && ways[event.key] !== undefined || event.key === Qt.Key_Escape
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Escape)
-                        rail.endFind()
+                        rail.endFind();
                     else if (ways[event.key] !== undefined)
-                        rail.doc.stepHit(event.modifiers & Qt.ShiftModifier ? -1 : ways[event.key])
+                        rail.doc.stepHit(event.modifiers & Qt.ShiftModifier ? -1 : ways[event.key]);
                     else
-                        return
-                    event.accepted = true
+                        return;
+                    event.accepted = true;
                 }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -221,14 +360,35 @@ Rectangle {
                     height: 46
                     focusPolicy: Qt.NoFocus
                     onClicked: rail.doc.goToHit(index)
-                    background: Rectangle { color: hit.ListView.isCurrentItem ? theme.accent : theme.foreground; opacity: hit.ListView.isCurrentItem ? 0.16 : hit.hovered ? 0.07 : 0 }
+                    background: Rectangle {
+                        color: hit.ListView.isCurrentItem ? theme.accent : theme.foreground
+                        opacity: hit.ListView.isCurrentItem ? 0.16 : hit.hovered ? 0.07 : 0
+                    }
                     contentItem: RowLayout {
-                        Label { Layout.fillWidth: true; Layout.leftMargin: 6; text: hit.modelData.snippet; font.pixelSize: 11; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
-                        Label { Layout.rightMargin: 6; text: hit.modelData.label; font.pixelSize: 11; opacity: 0.5 }
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 6
+                            text: hit.modelData.snippet
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            Layout.rightMargin: 6
+                            text: hit.modelData.label
+                            font.pixelSize: 11
+                            opacity: 0.5
+                        }
                     }
                 }
             }
         }
     }
-    Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: theme.line }
+    Rectangle {
+        anchors.right: parent.right
+        width: 1
+        height: parent.height
+        color: theme.line
+    }
 }

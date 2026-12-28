@@ -7,11 +7,13 @@
 
 namespace {
 
-const QStringList fieldOrder{"title", "author", "editor", "year", "date", "month", "journal", "journaltitle", "booktitle", "series", "volume", "number", "pages",
-                             "publisher", "institution", "school", "isbn", "doi", "eprint", "eprinttype", "eprintclass", "url", "file"};
+const QStringList fieldOrder{"title",     "author", "editor", "year",       "date",        "month",     "journal",     "journaltitle",
+                             "booktitle", "series", "volume", "number",     "pages",       "publisher", "institution", "school",
+                             "isbn",      "doi",    "eprint", "eprinttype", "eprintclass", "url",       "file"};
 
 const QHash<QString, QString> keywords{{"report", "techreport"}, {"thesis", "phdthesis"}};
-const QHash<QString, QString> aliases{{"techreport", "report"}, {"phdthesis", "thesis"}, {"mastersthesis", "thesis"}, {"conference", "inproceedings"}, {"electronic", "online"}, {"www", "online"}};
+const QHash<QString, QString> aliases{{"techreport", "report"},        {"phdthesis", "thesis"},  {"mastersthesis", "thesis"},
+                                      {"conference", "inproceedings"}, {"electronic", "online"}, {"www", "online"}};
 
 QStringList wrap(const QString &value, qsizetype width) {
     if (width < 20 || value.size() <= width)
@@ -30,7 +32,7 @@ QStringList wrap(const QString &value, qsizetype width) {
     return lines;
 }
 
-}
+} // namespace
 
 QString BibEntry::value(const QString &name) const {
     for (const BibField &field : fields)
@@ -99,17 +101,33 @@ QString escape(const QString &plain) {
 }
 
 QString plain(const QString &latex) {
-    static const QHash<QString, ushort> accents{{"`", 0x300}, {"'", 0x301}, {"^", 0x302}, {"~", 0x303}, {"=", 0x304}, {"u", 0x306}, {".", 0x307}, {"\"", 0x308},
-                                                {"r", 0x30a}, {"H", 0x30b}, {"v", 0x30c}, {"c", 0x327}, {"k", 0x328}};
-    static const QList<QPair<QString, QString>> words{{"textbackslash", ""}, {"textasciitilde", "~"}, {"textasciicircum", "^"}, {"ss", "ß"}, {"ae", "æ"}, {"AE", "Æ"},
-                                                      {"oe", "œ"}, {"OE", "Œ"}, {"aa", "å"}, {"AA", "Å"}, {"o", "ø"}, {"O", "Ø"}, {"l", "ł"}, {"L", "Ł"}, {"i", "ı"}};
-    static const QRegularExpression accent("\\\\(?:([`'^\"~=.])\\s*|([uvHckr])(?=[\\s{])\\s*)(?:\\{\\s*\\\\?(\\p{L})\\s*\\}|\\\\?(\\p{L}))");
+    static const QHash<QString, ushort> accents{{"`", 0x300}, {"'", 0x301}, {"^", 0x302},  {"~", 0x303}, {"=", 0x304},
+                                                {"u", 0x306}, {".", 0x307}, {"\"", 0x308}, {"r", 0x30a}, {"H", 0x30b},
+                                                {"v", 0x30c}, {"c", 0x327}, {"k", 0x328}};
+    static const QList<QPair<QString, QString>> words{{"textbackslash", ""},
+                                                      {"textasciitilde", "~"},
+                                                      {"textasciicircum", "^"},
+                                                      {"ss", "ß"},
+                                                      {"ae", "æ"},
+                                                      {"AE", "Æ"},
+                                                      {"oe", "œ"},
+                                                      {"OE", "Œ"},
+                                                      {"aa", "å"},
+                                                      {"AA", "Å"},
+                                                      {"o", "ø"},
+                                                      {"O", "Ø"},
+                                                      {"l", "ł"},
+                                                      {"L", "Ł"},
+                                                      {"i", "ı"}};
+    static const QRegularExpression accent(
+        "\\\\(?:([`'^\"~=.])\\s*|([uvHckr])(?=[\\s{])\\s*)(?:\\{\\s*\\\\?(\\p{L})\\s*\\}|\\\\?(\\p{L}))");
     static const QRegularExpression command("\\\\([A-Za-z]+)\\s*(?:\\{\\})?");
     QString out;
     qsizetype at = 0;
     for (auto found = accent.globalMatch(latex); found.hasNext();) {
         const auto match = found.next();
-        out += latex.mid(at, match.capturedStart() - at) + match.captured(3) + match.captured(4) + QChar(accents.value(match.captured(1) + match.captured(2)));
+        out += latex.mid(at, match.capturedStart() - at) + match.captured(3) + match.captured(4) +
+               QChar(accents.value(match.captured(1) + match.captured(2)));
         at = match.capturedEnd();
     }
     const QString rest = out + latex.mid(at);
@@ -130,7 +148,8 @@ QStringList people(const QString &authors) {
     static const QRegularExpression strong("\\s*;\\s*|\\s+&\\s+|,?\\s+and\\s+");
     QStringList names = authors.simplified().split(strong, Qt::SkipEmptyParts);
     if (names.size() != 1 && !authors.contains(';'))
-        if (const QStringList first = names.value(0).split(", ", Qt::SkipEmptyParts); first.size() > 1 && std::all_of(first.begin(), first.end(), [](const QString &name) { return name.contains(' '); }))
+        if (const QStringList first = names.value(0).split(", ", Qt::SkipEmptyParts);
+            first.size() > 1 && std::all_of(first.begin(), first.end(), [](const QString &name) { return name.contains(' '); }))
             names = first + names.mid(1);
     if (names.size() == 1) {
         const QStringList parts = names[0].split(',', Qt::SkipEmptyParts);
@@ -252,7 +271,8 @@ QStringList missing(const BibEntry &entry, const QString &standard) {
     else if (entry.type == "inproceedings")
         needed = {"author", "title", "booktitle", "year"};
     else if (entry.type == "incollection")
-        needed = classic ? QStringList{"author", "title", "booktitle", "publisher", "year"} : QStringList{"author", "title", "editor", "booktitle", "year"};
+        needed = classic ? QStringList{"author", "title", "booktitle", "publisher", "year"}
+                         : QStringList{"author", "title", "editor", "booktitle", "year"};
     else if (entry.type == "report")
         needed = {"author", "title", "institution", "year"};
     else if (entry.type == "thesis")
@@ -298,11 +318,15 @@ QString write(BibEntry entry, const BibStyle &style) {
         static const QRegularExpression range("(\\d)\\s*[-\\x{2010}-\\x{2015}]+\\s*(\\d)");
         if (field.name == "pages")
             field.value.replace(range, "\\1--\\2");
-        if (style.lowerCapitals && field.name != "doi" && field.name != "isbn" && field.name != "file" && field.name != "url" && field.value == field.value.toUpper() && field.value != field.value.toLower())
+        if (style.lowerCapitals && field.name != "doi" && field.name != "isbn" && field.name != "file" && field.name != "url" &&
+            field.value == field.value.toUpper() && field.value != field.value.toLower())
             field.value = field.value.toLower();
         const bool quotes = style.quotes && !field.value.contains('"');
         lead += quotes ? '"' : '{';
-        lines.append(lead + wrap(field.value, style.lineWidth > 0 ? style.lineWidth - lead.size() - 2 : field.value.size()).join('\n' + QString(lead.size(), ' ')) + (quotes ? '"' : '}') + comma);
+        lines.append(lead +
+                     wrap(field.value, style.lineWidth > 0 ? style.lineWidth - lead.size() - 2 : field.value.size())
+                         .join('\n' + QString(lead.size(), ' ')) +
+                     (quotes ? '"' : '}') + comma);
     }
     return lines.join('\n') + "\n}";
 }
@@ -366,13 +390,14 @@ QString document(const QList<Citation> &citations, const BibStyle &style) {
         if (!citation.parsed)
             comment = "% The entry for \"" + citation.title + "\" does not read as BibTeX\n";
         else if (!citation.missing.isEmpty())
-            comment = "% " + citation.key + " is missing " + citation.missing.join(", ") + " required by " + (style.standard == "classic" ? "BibTeX" : "biblatex") + "\n";
+            comment = "% " + citation.key + " is missing " + citation.missing.join(", ") + " required by " +
+                      (style.standard == "classic" ? "BibTeX" : "biblatex") + "\n";
         blocks.append(comment + citation.text);
     }
     return blocks.isEmpty() ? QString() : blocks.join(style.blankLines ? "\n\n" : "\n") + "\n";
 }
 
-}
+} // namespace Bibtex
 
 void BibtexColours::setColours(const QColor &type, const QColor &key, const QColor &field, const QColor &comment) {
     m_type.setForeground(type);

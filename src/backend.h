@@ -1,7 +1,7 @@
 #pragma once
 
-#include <QJsonObject>
 #include <QDBusConnection>
+#include <QJsonObject>
 #include <QLocalServer>
 #include <QObject>
 #include <QProcess>
@@ -21,8 +21,8 @@
 #include "filepicker.h"
 #include "highlighters.h"
 #include "library.h"
-#include "scanner.h"
 #include "renames.h"
+#include "scanner.h"
 #include "settings.h"
 #include "shelf.h"
 
@@ -214,8 +214,8 @@ private:
     void readBookmarks();
     void loadTags();
     void readOpening(const QString &path, int pages, int limit, const std::function<void(const QString &text)> &then);
-    void consult(const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &text)> &source,
-                 const std::function<void(const QString &answer)> &then);
+    void consult(const QString &path, int pages, int limit, const QString &question,
+                 const std::function<QString(const QString &text)> &source, const std::function<void(const QString &answer)> &then);
     void retire(Document *document);
     void trashFiles(const QList<Move> &spares);
     void settle(const QStringList &paths);

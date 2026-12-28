@@ -62,7 +62,7 @@ int yearIn(const QString &name) {
     return match.hasMatch() ? match.captured(1).toInt() : 0;
 }
 
-}
+} // namespace
 
 void IgnoreRules::read(const QString &folder) {
     QFile file(folder + "/.gitignore");
@@ -213,7 +213,8 @@ void FolderWatcher::setFolders(const QStringList &folders) {
             it = m_watches.erase(it);
         }
     }
-    constexpr uint32_t events = IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_CREATE | IN_DELETE | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR;
+    constexpr uint32_t events =
+        IN_CLOSE_WRITE | IN_MOVED_FROM | IN_MOVED_TO | IN_CREATE | IN_DELETE | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR;
     for (const QString &folder : folders) {
         if (m_watches.contains(folder))
             continue;
@@ -499,12 +500,15 @@ void Indexer::trashFiles(const QList<Move> &spares) {
 
 void Indexer::interrupt(const std::function<void()> &work) {
     ++m_waiting;
-    QMetaObject::invokeMethod(this, [this, work] {
-        if (m_library && m_library->isOpen())
-            work();
-        if (--m_waiting == 0 && std::exchange(m_unfinished, false))
-            rescan();
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this, work] {
+            if (m_library && m_library->isOpen())
+                work();
+            if (--m_waiting == 0 && std::exchange(m_unfinished, false))
+                rescan();
+        },
+        Qt::QueuedConnection);
 }
 
 void Indexer::indexNext() {

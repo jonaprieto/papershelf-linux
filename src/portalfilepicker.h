@@ -22,15 +22,9 @@ private slots:
     void handleResponse(uint response, const QVariantMap &results);
 
 private:
-    enum class Action {
-        None,
-        Papers,
-        Folders,
-        Save
-    };
+    enum class Action { None, Papers, Folders, Save };
 
-    void requestFile(const QString &method, const QString &title,
-                     QVariantMap options, Action action);
+    void requestFile(const QString &method, const QString &title, QVariantMap options, Action action);
     bool connectToRequestPath(const QString &path);
     void clearPending();
     // Best-effort Close of the pending portal request, if there is one.

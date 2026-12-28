@@ -19,9 +19,7 @@ inline bool writeSample(const QString &path, const Sample &sample) {
         offsets.append(out.size());
         out += QByteArray::number(offsets.size()) + " 0 obj\n" + body + "\nendobj\n";
     };
-    auto escaped = [](const QString &text) {
-        return text.toLatin1().replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)");
-    };
+    auto escaped = [](const QString &text) { return text.toLatin1().replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)"); };
     const int count = int(sample.pages.size());
     QByteArray kids;
     for (int i = 0; i < count; ++i)
@@ -39,19 +37,20 @@ inline bool writeSample(const QString &path, const Sample &sample) {
         for (int n = 0; sample.shaded && n < 12; ++n) {
             const QByteArray name = "S" + QByteArray::number(n);
             content += "\n/" + name + " sh";
-            shadings += "/" + name + " << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 " + QByteArray::number(100 + n + i * 12)
-                + " 100] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> ";
+            shadings += "/" + name + " << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 " + QByteArray::number(100 + n + i * 12) +
+                        " 100] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >> ";
         }
-        object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Rotate " + QByteArray::number(sample.rotate)
-               + " /Resources << /Font << /F1 3 0 R >> /Shading << " + shadings + " >> >> /Contents " + QByteArray::number(6 + i * 2) + " 0 R >>");
+        object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Rotate " + QByteArray::number(sample.rotate) +
+               " /Resources << /Font << /F1 3 0 R >> /Shading << " + shadings + " >> >> /Contents " + QByteArray::number(6 + i * 2) +
+               " 0 R >>");
         object("<< /Length " + QByteArray::number(content.size()) + " >>\nstream\n" + content + "\nendstream");
     }
     const qsizetype table = out.size();
     out += "xref\n0 " + QByteArray::number(offsets.size() + 1) + "\n0000000000 65535 f \n";
     for (const qsizetype offset : offsets)
         out += QByteArray::number(offset).rightJustified(10, '0') + " 00000 n \n";
-    out += "trailer\n<< /Size " + QByteArray::number(offsets.size() + 1) + " /Root 1 0 R /Info 4 0 R >>\nstartxref\n"
-        + QByteArray::number(table) + "\n%%EOF\n";
+    out += "trailer\n<< /Size " + QByteArray::number(offsets.size() + 1) + " /Root 1 0 R /Info 4 0 R >>\nstartxref\n" +
+           QByteArray::number(table) + "\n%%EOF\n";
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(out) == out.size();
 }

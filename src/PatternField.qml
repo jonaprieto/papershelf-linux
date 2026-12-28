@@ -7,13 +7,24 @@ ColumnLayout {
     id: pattern
     readonly property var renames: backend.renames
     readonly property var parts: ({
-        "title": qsTr("Title"), "author:surname": qsTr("Surname"), "author": qsTr("Authors"), "year": qsTr("Year"), "date": qsTr("Date"), "journal": qsTr("Journal"),
-        "publisher": qsTr("Publisher"), "name": qsTr("File name"), "folder": qsTr("Folder"), "counter": qsTr("Number")
-    })
+            "title": qsTr("Title"),
+            "author:surname": qsTr("Surname"),
+            "author": qsTr("Authors"),
+            "year": qsTr("Year"),
+            "date": qsTr("Date"),
+            "journal": qsTr("Journal"),
+            "publisher": qsTr("Publisher"),
+            "name": qsTr("File name"),
+            "folder": qsTr("Folder"),
+            "counter": qsTr("Number")
+        })
     readonly property var examples: ["[date]-[name]", "[author:surname]-[year]-[title:max60]", "[year]-[author:surname]-[title:max60]", "[author:surname]-[title]", "[title]"]
-    signal done()
+    signal done
 
-    function focusField() { field.forceActiveFocus(); field.selectAll() }
+    function focusField() {
+        field.forceActiveFocus();
+        field.selectAll();
+    }
 
     spacing: 6
 
@@ -63,9 +74,23 @@ ColumnLayout {
                 implicitHeight: 24
                 implicitWidth: label.implicitWidth + 16
                 Accessible.name: pattern.parts[modelData]
-                onClicked: { field.insert(field.cursorPosition, "[" + modelData + "]"); backend.settings.namePattern = field.text; field.forceActiveFocus() }
-                background: Rectangle { radius: Math.min(4, theme.radius); color: chip.hovered ? theme.raised : theme.sunken; border.color: theme.line }
-                contentItem: Label { id: label; text: pattern.parts[chip.modelData]; font.pixelSize: 11; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                onClicked: {
+                    field.insert(field.cursorPosition, "[" + modelData + "]");
+                    backend.settings.namePattern = field.text;
+                    field.forceActiveFocus();
+                }
+                background: Rectangle {
+                    radius: Math.min(4, theme.radius)
+                    color: chip.hovered ? theme.raised : theme.sunken
+                    border.color: theme.line
+                }
+                contentItem: Label {
+                    id: label
+                    text: pattern.parts[chip.modelData]
+                    font.pixelSize: 11
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
                 ToolTip.visible: hovered
                 ToolTip.delay: 500
                 ToolTip.text: "[" + modelData + "]"

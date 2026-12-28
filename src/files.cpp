@@ -39,7 +39,7 @@ QString place(const QString &from, const QString &to) {
     return ::rename(source.constData(), target.constData()) == 0 ? QString() : qt_error_string();
 }
 
-}
+} // namespace
 
 namespace Files {
 
@@ -51,8 +51,8 @@ QMutex &changing() {
 bool same(const QString &a, const QString &b) {
     struct stat one;
     struct stat other;
-    return a.toCaseFolded() == b.toCaseFolded() && ::lstat(QFile::encodeName(a).constData(), &one) == 0
-        && ::lstat(QFile::encodeName(b).constData(), &other) == 0 && one.st_ino == other.st_ino && one.st_dev == other.st_dev;
+    return a.toCaseFolded() == b.toCaseFolded() && ::lstat(QFile::encodeName(a).constData(), &one) == 0 &&
+           ::lstat(QFile::encodeName(b).constData(), &other) == 0 && one.st_ino == other.st_ino && one.st_dev == other.st_dev;
 }
 
 bool free(const QString &from, const QString &to) {
@@ -86,4 +86,4 @@ QString trash(const QString &path) {
     return {};
 }
 
-}
+} // namespace Files

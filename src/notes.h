@@ -44,4 +44,4 @@ QString sidecarPath(const QString &pdf);
 bool isOurs(const QString &sidecar);
 QString sidecarState(const QString &pdf, const QString &markdown, bool anyMarks);
 bool writeSidecar(const QString &pdf, const QString &markdown, bool anyMarks, QString *error);
-}
+} // namespace Notes

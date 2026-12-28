@@ -24,7 +24,7 @@ const QRegularExpression &numberAtEnd() {
 
 QString stemOf(const QString &fileName) { return fileName.endsWith(".pdf", Qt::CaseInsensitive) ? fileName.chopped(4) : fileName; }
 
-}
+} // namespace
 
 QList<Move> Twins::spares() const {
     QList<Move> out;
@@ -59,7 +59,8 @@ int marks(const QString &path) {
 }
 
 QString nameKey(const QString &fileName, bool numbered) {
-    static const QRegularExpression marker("(?:\\s*\\(\\d{1,2}\\)|[-_ ]+(?:copy|copia)(?:[-_ ]*\\d{1,2})?)$", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression marker("(?:\\s*\\(\\d{1,2}\\)|[-_ ]+(?:copy|copia)(?:[-_ ]*\\d{1,2})?)$",
+                                           QRegularExpression::CaseInsensitiveOption);
     const QString stem = Naming::withoutDate(stemOf(fileName)).remove(numbered ? numberAtEnd() : marker);
     if (Naming::saysNothing(stem))
         return {};
@@ -86,10 +87,12 @@ QString textKey(const QString &markdown) {
     for (const QChar c : std::as_const(text))
         if (c.isLetterOrNumber())
             key += c.toLower();
-    return key.size() < leastText ? QString() : QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex());
+    return key.size() < leastText ? QString()
+                                  : QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex());
 }
 
-QList<Twins> find(const QList<Paper> &papers, const Text &text, const Marks &marks, const QSet<QString> &dismissed, const std::atomic<bool> &stop, const Progress &progress) {
+QList<Twins> find(const QList<Paper> &papers, const Text &text, const Marks &marks, const QSet<QString> &dismissed,
+                  const std::atomic<bool> &stop, const Progress &progress) {
     QList<Twins> out;
     QSet<QString> claimed;
     const auto collect = [&](Twins::Kind kind, const QString &prefix, const std::map<QString, QList<Paper>> &groups) {
@@ -104,7 +107,10 @@ QList<Twins> find(const QList<Paper> &papers, const Text &text, const Marks &mar
             if (kind != Twins::SameBytes)
                 for (const Paper &paper : members)
                     twins.marks[paper.path] = stop ? 0 : marks(paper.path);
-            std::ranges::sort(twins.papers, {}, [&](const Paper &paper) { return std::tuple(-twins.marks.value(paper.path), -paper.tags.size(), -paper.bytes, paper.fileName().size(), paper.added, paper.path); });
+            std::ranges::sort(twins.papers, {}, [&](const Paper &paper) {
+                return std::tuple(-twins.marks.value(paper.path), -paper.tags.size(), -paper.bytes, paper.fileName().size(), paper.added,
+                                  paper.path);
+            });
             out.append(twins);
         }
     };
@@ -157,14 +163,17 @@ QList<Twins> find(const QList<Paper> &papers, const Text &text, const Marks &mar
     return out;
 }
 
-}
+} // namespace Copies
 
 Duplicates::Duplicates(const QString &libraryPath, Library &library, Shelf &shelf, QObject *parent)
-    : QAbstractListModel(parent), m_libraryPath(libraryPath), m_library(library), m_shelf(shelf), m_stop(std::make_shared<std::atomic<bool>>(false)) {}
+    : QAbstractListModel(parent), m_libraryPath(libraryPath), m_library(library), m_shelf(shelf),
+      m_stop(std::make_shared<std::atomic<bool>>(false)) {}
 
 Duplicates::~Duplicates() { *m_stop = true; }
 
-QHash<int, QByteArray> Duplicates::roleNames() const { return {{Id, "groupId"}, {Kind, "kind"}, {Title, "title"}, {Files, "files"}, {Keeper, "keeper"}}; }
+QHash<int, QByteArray> Duplicates::roleNames() const {
+    return {{Id, "groupId"}, {Kind, "kind"}, {Title, "title"}, {Files, "files"}, {Keeper, "keeper"}};
+}
 
 QVariant Duplicates::data(const QModelIndex &index, int role) const {
     if (!index.isValid() || index.row() >= m_groups.size())
@@ -172,20 +181,35 @@ QVariant Duplicates::data(const QModelIndex &index, int role) const {
     const Twins &group = m_groups[index.row()];
     const Paper &keeper = group.keeper();
     switch (role) {
-    case Id: return group.id;
-    case Kind: return QStringList{"bytes", "text", "name"}[group.kind];
-    case Title: return keeper.shownTitle();
-    case Keeper: return keeper.path;
+    case Id:
+        return group.id;
+    case Kind:
+        return QStringList{"bytes", "text", "name"}[group.kind];
+    case Title:
+        return keeper.shownTitle();
+    case Keeper:
+        return keeper.path;
     case Files: {
         QVariantList out;
         for (const Paper &paper : group.papers)
-            out.append(QVariantMap{{"path", paper.path}, {"name", paper.fileName()}, {"folder", paper.folder()}, {"size", double(paper.bytes)}, {"pages", paper.pages},
-                                   {"title", paper.title}, {"author", paper.author}, {"tags", paper.tags}, {"locked", paper.locked}, {"broken", paper.unreadable},
-                                   {"stamp", QString::number(paper.modified)}, {"marks", group.marks.value(paper.path, -1)},
-                                   {"changed", QLocale().toString(QDateTime::fromMSecsSinceEpoch(paper.modified / 1000000), QLocale::ShortFormat)}});
+            out.append(QVariantMap{
+                {"path", paper.path},
+                {"name", paper.fileName()},
+                {"folder", paper.folder()},
+                {"size", double(paper.bytes)},
+                {"pages", paper.pages},
+                {"title", paper.title},
+                {"author", paper.author},
+                {"tags", paper.tags},
+                {"locked", paper.locked},
+                {"broken", paper.unreadable},
+                {"stamp", QString::number(paper.modified)},
+                {"marks", group.marks.value(paper.path, -1)},
+                {"changed", QLocale().toString(QDateTime::fromMSecsSinceEpoch(paper.modified / 1000000), QLocale::ShortFormat)}});
         return out;
     }
-    default: return {};
+    default:
+        return {};
     }
 }
 
@@ -228,27 +252,30 @@ void Duplicates::look() {
     const QStringList dismissed = m_library.dismissedDuplicates();
     m_dismissed = int(dismissed.size());
     emit changed();
-    QThreadPool::globalInstance()->start([this, papers = m_shelf.papers(), ignored = QSet<QString>(dismissed.begin(), dismissed.end()), stop = m_stop] {
-        Library library(m_libraryPath);
-        const QList<Twins> found = Copies::find(papers, [&](const QString &path) { return library.textOf(path, Copies::openingLength); }, Copies::marks, ignored, *stop, [this, stop](int done, int total) {
-            QMetaObject::invokeMethod(this, [this, stop, done, total] {
+    QThreadPool::globalInstance()->start(
+        [this, papers = m_shelf.papers(), ignored = QSet<QString>(dismissed.begin(), dismissed.end()), stop = m_stop] {
+            Library library(m_libraryPath);
+            const QList<Twins> found = Copies::find(
+                papers, [&](const QString &path) { return library.textOf(path, Copies::openingLength); }, Copies::marks, ignored, *stop,
+                [this, stop](int done, int total) {
+                    QMetaObject::invokeMethod(this, [this, stop, done, total] {
+                        if (*stop)
+                            return;
+                        m_done = done;
+                        m_total = total;
+                        emit changed();
+                    });
+                });
+            QMetaObject::invokeMethod(this, [this, stop, found] {
                 if (*stop)
                     return;
-                m_done = done;
-                m_total = total;
+                beginResetModel();
+                m_groups = found;
+                endResetModel();
+                m_working = false;
                 emit changed();
             });
         });
-        QMetaObject::invokeMethod(this, [this, stop, found] {
-            if (*stop)
-                return;
-            beginResetModel();
-            m_groups = found;
-            endResetModel();
-            m_working = false;
-            emit changed();
-        });
-    });
 }
 
 void Duplicates::keep(int row, const QString &path) {
@@ -351,7 +378,8 @@ void Duplicates::arrived(const QList<Paper> &papers) {
         const std::atomic<bool> stop = false;
         for (const auto &[path, twins] : pairs) {
             const QString mine = Copies::digest(path, stop);
-            const auto twin = std::ranges::find_if(twins, [&](const QString &other) { return !mine.isEmpty() && Copies::digest(other, stop) == mine; });
+            const auto twin =
+                std::ranges::find_if(twins, [&](const QString &other) { return !mine.isEmpty() && Copies::digest(other, stop) == mine; });
             if (twin == twins.end() || dismissed.contains(mine))
                 continue;
             QMetaObject::invokeMethod(this, [this, path = path, other = *twin] { emit twinArrived(path, other); });

@@ -40,9 +40,7 @@ QRectF toRect(const fz_quad &quad) {
     return {QPointF(r.x0, r.y0), QPointF(r.x1, r.y1)};
 }
 
-fz_rect toFitz(const QRectF &r) {
-    return fz_make_rect(float(r.left()), float(r.top()), float(r.right()), float(r.bottom()));
-}
+fz_rect toFitz(const QRectF &r) { return fz_make_rect(float(r.left()), float(r.top()), float(r.right()), float(r.bottom())); }
 
 quint64 fnv1a(const QByteArray &bytes) {
     quint64 hash = 0xcbf29ce484222325ULL;
@@ -134,12 +132,12 @@ bool syncFile(const QString &path) {
     return done;
 }
 
-}
+} // namespace
 
 QByteArray PdfFile::stamp(const QString &path) {
     const Stamp stamp = stampOf(QFileInfo(path).canonicalFilePath());
-    return QByteArray::number(stamp.size) + ':' + QByteArray::number(stamp.seconds) + ':' + QByteArray::number(stamp.nanoseconds) + ':'
-        + QByteArray::number(stamp.inode);
+    return QByteArray::number(stamp.size) + ':' + QByteArray::number(stamp.seconds) + ':' + QByteArray::number(stamp.nanoseconds) + ':' +
+           QByteArray::number(stamp.inode);
 }
 
 QString MarkIds::fullId(int page, const QString &type, const QRectF &r) {
@@ -254,8 +252,7 @@ QImage PdfFile::render(int page, double scale) {
         constexpr double most = 24e6;
         if (pixels > most)
             scale *= std::sqrt(most / pixels);
-        pixmap = fz_new_pixmap_from_page(m_context, loaded, fz_scale(float(scale), float(scale)),
-                                         fz_device_rgb(m_context), 0);
+        pixmap = fz_new_pixmap_from_page(m_context, loaded, fz_scale(float(scale), float(scale)), fz_device_rgb(m_context), 0);
     });
     QImage image;
     if (pixmap) {

@@ -10,9 +10,7 @@
 
 namespace {
 
-QVariantMap toMap(const HighlightStyle &style) {
-    return {{"id", style.id}, {"colour", style.colour}, {"meaning", style.meaning}};
-}
+QVariantMap toMap(const HighlightStyle &style) { return {{"id", style.id}, {"colour", style.colour}, {"meaning", style.meaning}}; }
 
 void putColour(QJsonObject &object, const QColor &colour) {
     object["red"] = colour.redF();
@@ -32,7 +30,7 @@ QColor overlaid(const QColor &base, const QJsonObject &values) {
                             float(values["blue"].toDouble(base.blueF())));
 }
 
-}
+} // namespace
 
 QList<HighlightStyle> Highlighters::defaults() {
     auto id = [](int n) { return QStringLiteral("00000000-0000-0000-0000-00000000000%1").arg(n); };

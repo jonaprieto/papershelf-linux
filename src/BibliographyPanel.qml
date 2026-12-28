@@ -8,7 +8,13 @@ Panel {
     readonly property var citations: backend.citations
     readonly property var settings: backend.settings
 
-    function show() { citations.gather(); open(); backend.identifier.refresh(); list.forceActiveFocus(); list.currentIndex = 0 }
+    function show() {
+        citations.gather();
+        open();
+        backend.identifier.refresh();
+        list.forceActiveFocus();
+        list.currentIndex = 0;
+    }
 
     anchors.centerIn: Overlay.overlay
     width: Math.min(900, parent.width - 32)
@@ -21,9 +27,26 @@ Panel {
 
         RowLayout {
             Layout.fillWidth: true
-            Label { Layout.fillWidth: true; text: qsTr("Bibliography"); font.pixelSize: 17; font.bold: true; elide: Text.ElideRight }
-            IconBtn { glyph: "gear"; tip: qsTr("Citation settings"); onClicked: { panel.close(); win.openSettings("citations") } }
-            IconBtn { glyph: "close"; tip: qsTr("Close"); onClicked: panel.close() }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Bibliography")
+                font.pixelSize: 17
+                font.bold: true
+                elide: Text.ElideRight
+            }
+            IconBtn {
+                glyph: "gear"
+                tip: qsTr("Citation settings")
+                onClicked: {
+                    panel.close();
+                    win.openSettings("citations");
+                }
+            }
+            IconBtn {
+                glyph: "close"
+                tip: qsTr("Close")
+                onClicked: panel.close()
+            }
         }
         Label {
             objectName: "bibliographyTally"
@@ -36,9 +59,42 @@ Panel {
         Flow {
             Layout.fillWidth: true
             spacing: 14
-            Choice { model: [{ id: "biblatex", text: "biblatex" }, { id: "classic", text: "BibTeX" }]; value: panel.settings.bibStandard; onPicked: id => panel.settings.bibStandard = id }
-            Choice { model: [{ id: "alphabetical", text: qsTr("By key") }, { id: "folder", text: qsTr("By folder") }]; value: panel.settings.bibOrder; onPicked: id => panel.settings.bibOrder = id }
-            Switch { implicitHeight: 30; focusPolicy: Qt.NoFocus; text: qsTr("Only complete ones"); font.pixelSize: 12; checked: panel.settings.bibCompleteOnly; onToggled: panel.settings.bibCompleteOnly = checked }
+            Choice {
+                model: [
+                    {
+                        id: "biblatex",
+                        text: "biblatex"
+                    },
+                    {
+                        id: "classic",
+                        text: "BibTeX"
+                    }
+                ]
+                value: panel.settings.bibStandard
+                onPicked: id => panel.settings.bibStandard = id
+            }
+            Choice {
+                model: [
+                    {
+                        id: "alphabetical",
+                        text: qsTr("By key")
+                    },
+                    {
+                        id: "folder",
+                        text: qsTr("By folder")
+                    }
+                ]
+                value: panel.settings.bibOrder
+                onPicked: id => panel.settings.bibOrder = id
+            }
+            Switch {
+                implicitHeight: 30
+                focusPolicy: Qt.NoFocus
+                text: qsTr("Only complete ones")
+                font.pixelSize: 12
+                checked: panel.settings.bibCompleteOnly
+                onToggled: panel.settings.bibCompleteOnly = checked
+            }
         }
         ListView {
             id: list
@@ -53,7 +109,8 @@ Panel {
             highlightMoveDuration: 0
             model: panel.citations
             ScrollBar.vertical: ScrollBar {}
-            Keys.onReturnPressed: if (currentIndex >= 0) win.editCitation(panel.citations.pathAt(currentIndex))
+            Keys.onReturnPressed: if (currentIndex >= 0)
+                win.editCitation(panel.citations.pathAt(currentIndex))
             delegate: Rectangle {
                 id: row
                 required property int index
@@ -76,21 +133,62 @@ Panel {
                     spacing: 4
                     RowLayout {
                         Layout.fillWidth: true
-                        Label { Layout.fillWidth: true; text: row.title; font.pixelSize: 12; elide: Text.ElideRight; opacity: 0.8 }
-                        Label { visible: text !== ""; text: !row.parsed ? qsTr("Does not read as BibTeX") : row.missing.length > 0 ? qsTr("Missing: %1").arg(row.missing.join(", ")) : row.kept ? qsTr("Kept") : ""; font.pixelSize: 11; color: row.parsed && row.missing.length === 0 ? theme.foreground : theme.colors.orange || theme.accent; opacity: row.parsed && row.missing.length === 0 ? 0.55 : 1 }
-                        IconBtn { glyph: "pen"; size: 14; implicitWidth: 26; implicitHeight: 26; tip: qsTr("Edit this citation"); onClicked: win.editCitation(row.path) }
+                        Label {
+                            Layout.fillWidth: true
+                            text: row.title
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                            opacity: 0.8
+                        }
+                        Label {
+                            visible: text !== ""
+                            text: !row.parsed ? qsTr("Does not read as BibTeX") : row.missing.length > 0 ? qsTr("Missing: %1").arg(row.missing.join(", ")) : row.kept ? qsTr("Kept") : ""
+                            font.pixelSize: 11
+                            color: row.parsed && row.missing.length === 0 ? theme.foreground : theme.colors.orange || theme.accent
+                            opacity: row.parsed && row.missing.length === 0 ? 0.55 : 1
+                        }
+                        IconBtn {
+                            glyph: "pen"
+                            size: 14
+                            implicitWidth: 26
+                            implicitHeight: 26
+                            tip: qsTr("Edit this citation")
+                            onClicked: win.editCitation(row.path)
+                        }
                     }
-                    BibText { Layout.fillWidth: true; text: row.text; LayoutMirroring.enabled: false }
+                    BibText {
+                        Layout.fillWidth: true
+                        text: row.text
+                        LayoutMirroring.enabled: false
+                    }
                 }
-                TapHandler { onTapped: { list.currentIndex = row.index; list.forceActiveFocus() } onDoubleTapped: win.editCitation(row.path) }
+                TapHandler {
+                    onTapped: {
+                        list.currentIndex = row.index;
+                        list.forceActiveFocus();
+                    }
+                    onDoubleTapped: win.editCitation(row.path)
+                }
             }
         }
         RowLayout {
             Layout.fillWidth: true
             visible: panel.citations.batch
-            ProgressBar { Layout.fillWidth: true; from: 0; to: Math.max(1, panel.citations.total); value: panel.citations.done }
-            Label { text: qsTr("%1 of %2").arg(panel.citations.done).arg(panel.citations.total); font.pixelSize: 12; opacity: 0.7 }
-            Btn { text: qsTr("Stop"); onClicked: panel.citations.stop() }
+            ProgressBar {
+                Layout.fillWidth: true
+                from: 0
+                to: Math.max(1, panel.citations.total)
+                value: panel.citations.done
+            }
+            Label {
+                text: qsTr("%1 of %2").arg(panel.citations.done).arg(panel.citations.total)
+                font.pixelSize: 12
+                opacity: 0.7
+            }
+            Btn {
+                text: qsTr("Stop")
+                onClicked: panel.citations.stop()
+            }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -107,9 +205,20 @@ Panel {
                 text: qsTr("Ask %1").arg(backend.identifier.name)
                 onClicked: win.confirm(qsTr("Ask %1 to complete %Ln citations? It is one request each, with the text of the first pages. What it answers is kept as it arrives, so read it before you cite.", "", panel.citations.incomplete).arg(backend.identifier.name), qsTr("Ask"), () => panel.citations.completeAll(true))
             }
-            Item { Layout.fillWidth: true }
-            Btn { text: qsTr("Copy"); enabled: panel.citations.count > 0; onClicked: win.run("copyBibliography") }
-            Btn { primary: true; text: qsTr("Save as"); enabled: panel.citations.count > 0; onClicked: backend.exportBibliography() }
+            Item {
+                Layout.fillWidth: true
+            }
+            Btn {
+                text: qsTr("Copy")
+                enabled: panel.citations.count > 0
+                onClicked: win.run("copyBibliography")
+            }
+            Btn {
+                primary: true
+                text: qsTr("Save as")
+                enabled: panel.citations.count > 0
+                onClicked: backend.exportBibliography()
+            }
         }
     }
 }

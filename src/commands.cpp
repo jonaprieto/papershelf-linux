@@ -93,13 +93,23 @@ QList<Commands::Command> Commands::table() {
         {"addSource", library, "anywhere", tr("Add a folder to the library"), {"Ctrl+Shift+O"}, "source"},
         {"refresh", library, "anywhere", tr("Read the folders again"), {"Ctrl+R"}, "rescan reload scan"},
         {"openSelected", library, "library", tr("Open the selected paper"), {"Return", "Enter"}, ""},
-        {"openBeside", library, "library", tr("Open the selected paper beside the last one"), {"Shift+Return", "Shift+Enter"}, "split side by side pane"},
+        {"openBeside",
+         library,
+         "library",
+         tr("Open the selected paper beside the last one"),
+         {"Shift+Return", "Shift+Enter"},
+         "split side by side pane"},
         {"clearFilters", library, "library", tr("Clear the search and the filters"), {}, "reset"},
         {"editDetails", library, "anywhere", tr("Edit the title, author and year"), {"E"}, "metadata identify ai"},
         {"editTags", library, "anywhere", tr("Tag this paper"), {"T"}, "label keyword category"},
         {"copyCitation", library, "anywhere", tr("Copy this paper's citation"), {"B"}, "bibtex cite reference"},
         {"showCitation", library, "anywhere", tr("Show this paper's citation"), {"Shift+B"}, "bibtex cite edit doi look up"},
-        {"viewBibliography", library, "anywhere", tr("Show the bibliography of the papers listed"), {"Ctrl+Shift+B"}, "bibtex citations references"},
+        {"viewBibliography",
+         library,
+         "anywhere",
+         tr("Show the bibliography of the papers listed"),
+         {"Ctrl+Shift+B"},
+         "bibtex citations references"},
         {"copyBibliography", library, "anywhere", tr("Copy the bibliography"), {}, "bibtex citations export"},
         {"saveBibliography", library, "anywhere", tr("Save the bibliography"), {}, "bibtex bib export file"},
         {"rename", library, "anywhere", tr("Rename this paper's file"), {"F2"}, "name file"},
@@ -133,8 +143,13 @@ QVariantList Commands::list() const {
     QVariantList out;
     for (const Command &command : table()) {
         const QStringList keys = current(command);
-        out.append(QVariantMap{{"id", command.id}, {"group", command.group}, {"scope", command.scope}, {"title", command.title},
-                               {"keys", keys.join("  ")}, {"key", keys.value(0)}, {"aliases", command.aliases},
+        out.append(QVariantMap{{"id", command.id},
+                               {"group", command.group},
+                               {"scope", command.scope},
+                               {"title", command.title},
+                               {"keys", keys.join("  ")},
+                               {"key", keys.value(0)},
+                               {"aliases", command.aliases},
                                {"changed", chosen.contains(command.id)}});
     }
     return out;
@@ -146,8 +161,8 @@ QVariantList Commands::bindings() const {
         for (const QString &key : current(command)) {
             const QKeySequence sequence(key);
             const Qt::KeyboardModifiers modifiers = sequence.isEmpty() ? Qt::NoModifier : sequence[0].keyboardModifiers();
-            const bool plain = !(modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
-                && (sequence.isEmpty() || sequence[0].key() < Qt::Key_F1 || sequence[0].key() > Qt::Key_F35);
+            const bool plain = !(modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) &&
+                               (sequence.isEmpty() || sequence[0].key() < Qt::Key_F1 || sequence[0].key() > Qt::Key_F35);
             out.append(QVariantMap{{"id", command.id}, {"scope", command.scope}, {"sequence", key}, {"plain", plain}});
         }
     }
@@ -169,7 +184,16 @@ QString Commands::titleOf(const QString &id) const {
 }
 
 QString Commands::sequenceFor(int key, int modifiers) const {
-    static const QList<int> alone{0, Qt::Key_unknown, Qt::Key_Shift, Qt::Key_Control, Qt::Key_Alt, Qt::Key_Meta, Qt::Key_AltGr, Qt::Key_Super_L, Qt::Key_Super_R, Qt::Key_CapsLock};
+    static const QList<int> alone{0,
+                                  Qt::Key_unknown,
+                                  Qt::Key_Shift,
+                                  Qt::Key_Control,
+                                  Qt::Key_Alt,
+                                  Qt::Key_Meta,
+                                  Qt::Key_AltGr,
+                                  Qt::Key_Super_L,
+                                  Qt::Key_Super_R,
+                                  Qt::Key_CapsLock};
     if (alone.contains(key))
         return {};
     Qt::KeyboardModifiers held(modifiers & ~int(Qt::KeypadModifier));

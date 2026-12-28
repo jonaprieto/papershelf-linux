@@ -19,7 +19,11 @@ struct Shelfful {
 
     Shelfful() {
         QDir().mkpath(at("logic"));
-        writeSample(at("logic/order.pdf"), {"Order Theory", "Ada Birkhoff", {{"A lattice has meets", "and joins, as the ortho-", "gonal case shows"}, {"Every filter is proper", "but not every filter is prime"}, {"Nothing about zebras"}}});
+        writeSample(at("logic/order.pdf"), {"Order Theory",
+                                            "Ada Birkhoff",
+                                            {{"A lattice has meets", "and joins, as the ortho-", "gonal case shows"},
+                                             {"Every filter is proper", "but not every filter is prime"},
+                                             {"Nothing about zebras"}}});
         writeSample(at("sets.pdf"), {"Naive Sets", "Paul H", {{"Sets have elements"}, {"The zebra axiom of choice"}}});
         index();
     }
@@ -40,11 +44,15 @@ struct Shelfful {
     }
 
     QJsonObject ask(const QString &method, const QJsonObject &params = {}) {
-        return QJsonDocument::fromJson(server->respond(QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", ++serial}, {"method", method}, {"params", params}}).toJson(QJsonDocument::Compact))).object();
+        return QJsonDocument::fromJson(
+                   server->respond(QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", ++serial}, {"method", method}, {"params", params}})
+                                       .toJson(QJsonDocument::Compact)))
+            .object();
     }
     const QJsonObject call(const QString &tool, const QJsonObject &arguments = {}) {
         const QJsonObject result = ask("tools/call", {{"name", tool}, {"arguments", arguments}})["result"].toObject();
-        return result["isError"].toBool() ? QJsonObject{{"error", said(result)}} : with(result["structuredContent"].toObject(), said(result));
+        return result["isError"].toBool() ? QJsonObject{{"error", said(result)}}
+                                          : with(result["structuredContent"].toObject(), said(result));
     }
     static QString said(const QJsonObject &result) { return result["content"].toArray()[0].toObject()["text"].toString(); }
     static QJsonObject with(QJsonObject data, const QString &text) {
@@ -53,7 +61,7 @@ struct Shelfful {
     }
 };
 
-}
+} // namespace
 
 class McpTests : public QObject {
     Q_OBJECT
@@ -74,11 +82,16 @@ private slots:
         }
         QVERIFY(shelf.call("apply_file_changes", {{"token", "../../config/settings"}})["error"].toString().contains("no such proposal"));
         QVERIFY(shelf.call("propose_file_changes", {{"pattern", "[titel]"}})["error"].toString().contains("[titel]"));
-        QVERIFY(shelf.call("propose_file_changes", {{"names", QJsonArray{QJsonObject{{"document", "Naive Sets"}, {"name", "../logic/order"}}}}})["changes"][0]["to"].toString()
+        QVERIFY(shelf
+                    .call("propose_file_changes",
+                          {{"names", QJsonArray{QJsonObject{{"document", "Naive Sets"}, {"name", "../logic/order"}}}}})["changes"][0]["to"]
+                    .toString()
                     .endsWith("shelf/logic-order.pdf"));
         const QString outside = shelf.dir.filePath("outside.pdf");
         QVERIFY(writeSample(outside, {"X", "Y", {{"z"}}}));
-        QVERIFY(shelf.call("propose_file_changes", {{"names", QJsonArray{QJsonObject{{"document", outside}, {"name", "a"}}}}})["error"].toString().contains("not in the library"));
+        QVERIFY(shelf.call("propose_file_changes", {{"names", QJsonArray{QJsonObject{{"document", outside}, {"name", "a"}}}}})["error"]
+                    .toString()
+                    .contains("not in the library"));
 
         QFile changed(shelf.at("sets.pdf"));
         QVERIFY(changed.open(QIODevice::Append));
@@ -87,7 +100,8 @@ private slots:
         QVERIFY(shelf.call("apply_file_changes", {{"token", plan["token"]}})["error"].toString().contains("changed since"));
         QVERIFY(QFile::exists(shelf.at("logic/order.pdf")));
 
-        const QJsonObject again = shelf.call("propose_file_changes", {{"folder", shelf.at("logic")}, {"pattern", "[author:surname]-[title]"}});
+        const QJsonObject again =
+            shelf.call("propose_file_changes", {{"folder", shelf.at("logic")}, {"pattern", "[author:surname]-[title]"}});
         QCOMPARE(shelf.call("apply_file_changes", {{"token", again["token"]}})["renamed"].toArray().size(), 1);
         QVERIFY(QFile::exists(shelf.at("logic/birkhoff-order-theory.pdf")));
         QVERIFY(shelf.call("apply_file_changes", {{"token", again["token"]}}).contains("error"));
@@ -119,12 +133,17 @@ private slots:
 
     void bothHandshakesAreAnswered() {
         Shelfful shelf;
-        const QJsonObject old = shelf.ask("initialize", {{"protocolVersion", "2025-03-26"}, {"clientInfo", QJsonObject{{"name", "codex"}}}})["result"].toObject();
+        const QJsonObject old =
+            shelf.ask("initialize", {{"protocolVersion", "2025-03-26"}, {"clientInfo", QJsonObject{{"name", "codex"}}}})["result"]
+                .toObject();
         QCOMPARE(old["protocolVersion"].toString(), "2025-03-26");
         QCOMPARE(old["serverInfo"].toObject()["name"].toString(), "papershelf");
         QVERIFY(shelf.server->respond(R"({"jsonrpc":"2.0","method":"notifications/initialized"})").isEmpty());
         QVERIFY(shelf.ask("server/discover")["result"].toObject()["supportedVersions"].toArray().contains("2026-07-28"));
-        QCOMPARE(shelf.ask("tools/list", {{"_meta", QJsonObject{{"io.modelcontextprotocol/protocolVersion", "1999-01-01"}}}})["error"].toObject()["code"].toInt(), -32022);
+        QCOMPARE(shelf.ask("tools/list", {{"_meta", QJsonObject{{"io.modelcontextprotocol/protocolVersion", "1999-01-01"}}}})["error"]
+                     .toObject()["code"]
+                     .toInt(),
+                 -32022);
         QCOMPARE(shelf.ask("nonsense")["error"].toObject()["code"].toInt(), -32601);
         QCOMPARE(shelf.ask("tools/call", {{"name", "nonsense"}})["error"].toObject()["code"].toInt(), -32602);
         QCOMPARE(QJsonDocument::fromJson(shelf.server->respond("{broken"))["error"]["code"].toInt(), -32700);
@@ -169,7 +188,8 @@ private slots:
         QCOMPARE(shelf.call("list_tags")["tags"].toArray().size(), 0);
         const QJsonArray both{shelf.at("sets.pdf"), "Order Theory"};
         QCOMPARE(shelf.call("set_tags", {{"documents", both}, {"add", QJsonArray{"logic", "to read"}}})["added"].toInt(), 4);
-        const QJsonObject again = shelf.call("set_tags", {{"documents", QJsonArray{"Order Theory"}}, {"add", QJsonArray{"LOGIC"}}, {"remove", QJsonArray{"to read"}}});
+        const QJsonObject again = shelf.call(
+            "set_tags", {{"documents", QJsonArray{"Order Theory"}}, {"add", QJsonArray{"LOGIC"}}, {"remove", QJsonArray{"to read"}}});
         QCOMPARE(again["added"].toInt(), 0);
         QCOMPARE(again["removed"].toInt(), 1);
         QCOMPARE(shelf.call("list_tags")["tags"][0]["documents"].toInt(), 2);
@@ -214,7 +234,8 @@ private slots:
         const QJsonObject empty = shelf.call("list_highlights", {{"path", path}});
         QCOMPARE(empty["count"].toInt(), 0);
 
-        const QJsonObject added = shelf.call("add_highlight", {{"path", path}, {"page", 1}, {"text", "Joins, as the orthogonal  case"}, {"note", "Check this"}});
+        const QJsonObject added =
+            shelf.call("add_highlight", {{"path", path}, {"page", 1}, {"text", "Joins, as the orthogonal  case"}, {"note", "Check this"}});
         QVERIFY2(!added.contains("error"), qPrintable(added["error"].toString()));
         const QString id = added["mark"]["id"].toString();
         QCOMPARE(added["mark"]["author"].toString(), "Codex");
@@ -223,11 +244,16 @@ private slots:
         QVERIFY(QFile::exists(shelf.at("logic/order-notes.md")));
 
         QVERIFY(shelf.call("add_highlight", {{"path", path}, {"page", 2}, {"text", "filter is"}})["error"].toString().contains("2 times"));
-        QVERIFY(shelf.call("add_highlight", {{"path", path}, {"page", 2}, {"text", "not here"}})["error"].toString().contains("not on page 2"));
+        QVERIFY(
+            shelf.call("add_highlight", {{"path", path}, {"page", 2}, {"text", "not here"}})["error"].toString().contains("not on page 2"));
         QVERIFY(shelf.call("add_highlight", {{"path", path}, {"page", 7}, {"text", "x"}})["error"].toString().contains("3 pages"));
 
         const QJsonArray styles = shelf.call("get_highlight_profile")["styles"].toArray();
-        const QJsonObject changed = shelf.call("update_highlight", {{"path", path}, {"id", '#' + added["mark"]["short_id"].toString()}, {"reply", "It holds"}, {"author", "Bo"}, {"style_id", styles[2]["style_id"]}});
+        const QJsonObject changed = shelf.call("update_highlight", {{"path", path},
+                                                                    {"id", '#' + added["mark"]["short_id"].toString()},
+                                                                    {"reply", "It holds"},
+                                                                    {"author", "Bo"},
+                                                                    {"style_id", styles[2]["style_id"]}});
         QCOMPARE(changed["mark"]["id"].toString(), id);
         QCOMPARE(changed["mark"]["note"].toString(), "Check this");
         QCOMPARE(changed["mark"]["replies"][0]["author"].toString(), "Bo");
@@ -240,7 +266,12 @@ private slots:
         QCOMPARE(shelf.call("list_highlights", {{"path", path}, {"since_revision", now["revision"]}})["changed"].toBool(), false);
         QVERIFY(shelf.call("export_notes", {{"path", path}})["said"].toString().contains("Checked"));
 
-        QCOMPARE(shelf.call("add_highlight", {{"path", path}, {"page", 3}, {"text", "about zebras"}, {"kind", "underline"}, {"color", "#112233"}})["mark"]["kind"].toString(), "underline");
+        QCOMPARE(
+            shelf
+                .call("add_highlight",
+                      {{"path", path}, {"page", 3}, {"text", "about zebras"}, {"kind", "underline"}, {"color", "#112233"}})["mark"]["kind"]
+                .toString(),
+            "underline");
         QVERIFY(!shelf.call("remove_highlight", {{"path", path}, {"id", id}}).contains("error"));
         QCOMPARE(shelf.call("list_highlights", {{"path", path}})["count"].toInt(), 1);
         QVERIFY(shelf.call("remove_highlight", {{"path", path}, {"id", id}}).contains("error"));
@@ -302,9 +333,10 @@ private slots:
         QVERIFY(QFile::rename(shelf.places.data, shelf.dir.filePath("home/data/papershelf")));
         program.setProcessEnvironment(environment);
         program.start(QCoreApplication::applicationDirPath() + "/papershelf", {"mcp"});
-        program.write("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}\n"
-                      "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n"
-                      "{\"jsonrpc\":\"2.0\",\"id\":\"two\",\"method\":\"tools/call\",\"params\":{\"name\":\"search_documents\",\"arguments\":{\"query\":\"zebra\"}}}\n");
+        program.write(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\"}}\n"
+            "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n"
+            "{\"jsonrpc\":\"2.0\",\"id\":\"two\",\"method\":\"tools/call\",\"params\":{\"name\":\"search_documents\",\"arguments\":{\"query\":\"zebra\"}}}\n");
         program.closeWriteChannel();
         QVERIFY(program.waitForFinished(15000));
         QCOMPARE(program.exitCode(), 0);

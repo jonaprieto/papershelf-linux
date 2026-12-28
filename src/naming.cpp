@@ -99,7 +99,8 @@ QString folded(const QString &text) {
 }
 
 QString withoutArticles(QString text) {
-    static const QSet<QString> articles{"the", "a", "an", "el", "la", "los", "las", "un", "una", "unos", "unas", "le", "les", "der", "die", "das", "il", "lo", "o", "os", "as"};
+    static const QSet<QString> articles{"the", "a",   "an",  "el",  "la",  "los", "las", "un", "una", "unos", "unas",
+                                        "le",  "les", "der", "die", "das", "il",  "lo",  "o",  "os",  "as"};
     while (true) {
         const qsizetype end = std::ranges::find_if(std::as_const(text), separates) - text.cbegin();
         if (end == text.size() || !articles.contains(text.left(end).toLower()))
@@ -120,12 +121,15 @@ QString tidy(const QString &raw, const NameStyle &style) {
         const bool word = QChar::isLetterOrNumber(c) || QChar::isMark(c);
         if (style.noSymbols && (c == '\'' || c == 0x2019))
             continue;
-        if (c == '-' || c == '_' || QChar::isSpace(c) || !QChar::isPrint(c) || (c < 128 && strchr("/:*?\"<>|\\", int(c))) || (style.ascii && c > 127) || (style.noSymbols && !word)) {
+        if (c == '-' || c == '_' || QChar::isSpace(c) || !QChar::isPrint(c) || (c < 128 && strchr("/:*?\"<>|\\", int(c))) ||
+            (style.ascii && c > 127) || (style.noSymbols && !word)) {
             gap = gap ? gap : c;
             continue;
         }
         if (gap && !out.isEmpty())
-            out += style.separator == "space" ? ' ' : style.separator == "underscore" || (style.separator == "keep" && gap == '_') ? '_' : '-';
+            out += style.separator == "space"                                                     ? ' '
+                   : style.separator == "underscore" || (style.separator == "keep" && gap == '_') ? '_'
+                                                                                                  : '-';
         gap = 0;
         out += QChar::fromUcs4(c);
     }
@@ -198,13 +202,14 @@ QString monthOf(qint64 modified) { return QDateTime::fromMSecsSinceEpoch(modifie
 
 constexpr int longestStem = 240;
 
-}
+} // namespace
 
 NameStyle NameStyle::from(const Settings &settings) {
-    return {settings.value("namePattern").toString(), settings.value("nameLetters").toString(), settings.value("nameSeparator").toString(),
-            settings.value("nameNoSymbols").toBool(), settings.value("nameNoAccents").toBool(), settings.value("nameAscii").toBool(),
-            settings.value("nameNoArticles").toBool(), settings.value("nameLongest").toInt(), settings.value("nameFolderDate").toBool(),
-            settings.value("nameMetadataDate").toBool(), settings.value("nameFileDate").toBool()};
+    return {
+        settings.value("namePattern").toString(),    settings.value("nameLetters").toString(), settings.value("nameSeparator").toString(),
+        settings.value("nameNoSymbols").toBool(),    settings.value("nameNoAccents").toBool(), settings.value("nameAscii").toBool(),
+        settings.value("nameNoArticles").toBool(),   settings.value("nameLongest").toInt(),    settings.value("nameFolderDate").toBool(),
+        settings.value("nameMetadataDate").toBool(), settings.value("nameFileDate").toBool()};
 }
 
 namespace Naming {
@@ -254,9 +259,10 @@ QString withoutDate(const QString &stem, QString *date) {
 }
 
 bool saysNothing(const QString &stem) {
-    static const QSet<QString> generic{"document", "documento", "doc", "docs", "file", "archivo", "scan", "scanned", "escaneo", "escaneado", "untitled", "sintitulo", "pdf",
-                                       "download", "downloaded", "descarga", "descargado", "image", "img", "new", "nuevo", "copy", "copia",
-                                       "paper", "main", "article", "articulo", "artículo", "fulltext"};
+    static const QSet<QString> generic{"document",   "documento", "doc",      "docs",      "file",    "archivo",  "scan",       "scanned",
+                                       "escaneo",    "escaneado", "untitled", "sintitulo", "pdf",     "download", "downloaded", "descarga",
+                                       "descargado", "image",     "img",      "new",       "nuevo",   "copy",     "copia",      "paper",
+                                       "main",       "article",   "articulo", "artículo",  "fulltext"};
     QString letters;
     for (const QChar c : stem)
         if (c.isLetter())
@@ -286,7 +292,9 @@ NewName propose(const Paper &paper, const QString &bibtex, const NameStyle &styl
         const QString value = entry.value(one);
         return Bibtex::plain(value.isEmpty() && !other.isEmpty() ? entry.value(other) : value);
     };
-    const auto known = [&](const QString &own, const QString &cited) { return (paper.edited && !own.isEmpty()) || cited.isEmpty() ? own : cited; };
+    const auto known = [&](const QString &own, const QString &cited) {
+        return (paper.edited && !own.isEmpty()) || cited.isEmpty() ? own : cited;
+    };
     const QString stem = paper.fileName().endsWith(".pdf", Qt::CaseInsensitive) ? paper.fileName().chopped(4) : paper.fileName();
     QString date;
     QString name = withoutDate(stem, &date);
@@ -337,7 +345,10 @@ NewName propose(const Paper &paper, const QString &bibtex, const NameStyle &styl
         value = tidy(shortened(field, value), style);
         if (style.noArticles && (field.name == "title" || field.name == "name"))
             value = withoutArticles(value);
-        value = field.letters == "lower" ? value.toLower() : field.letters == "upper" ? value.toUpper() : field.letters == "titlecase" ? titleCase(value) : value;
+        value = field.letters == "lower"       ? value.toLower()
+                : field.letters == "upper"     ? value.toUpper()
+                : field.letters == "titlecase" ? titleCase(value)
+                                               : value;
         piece.text = clip(value, field.most);
         anything = anything || (field.name != "counter" && !piece.text.isEmpty());
         if (piece.text.isEmpty() && field.name != "counter" && !out.missing.contains(field.name))
@@ -384,4 +395,4 @@ QList<NewName> plan(const QList<Paper> &papers, const QHash<QString, KeptEntry> 
     return out;
 }
 
-}
+} // namespace Naming

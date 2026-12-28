@@ -62,7 +62,7 @@ QImage drawPage(const QString &path, const QString &revision, int page, double s
     return page >= 0 && page < file.pageCount() ? file.render(page, scale) : QImage();
 }
 
-}
+} // namespace
 
 QStringList Passwords::all() {
     const QMutexLocker guard(&passwordLock);

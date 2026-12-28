@@ -1,5 +1,5 @@
-#include <QTest>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QUrlQuery>
 
 #include "bibtex.h"
@@ -54,17 +54,20 @@ private slots:
     void anEntryIsWrittenTheWayTheSettingsSay() {
         BibStyle style;
         const BibEntry entry = Bibtex::draft(paper("/s/a.pdf", "Sums & Products of 100% Sets", "Ada Moreau, Ivo Lindqvist", 1998), style);
-        QCOMPARE(Bibtex::write(entry, style),
-                 "@article{moreau:1998:sums,\n  title  = {Sums \\& Products of 100\\% Sets},\n  author = {Moreau, Ada and Lindqvist, Ivo},\n  year   = {1998},\n}");
+        QCOMPARE(
+            Bibtex::write(entry, style),
+            "@article{moreau:1998:sums,\n  title  = {Sums \\& Products of 100\\% Sets},\n  author = {Moreau, Ada and Lindqvist, Ivo},\n  year   = {1998},\n}");
         style.align = style.trailingComma = false;
         style.quotes = style.sortFields = true;
         style.indent = 4;
-        QCOMPARE(Bibtex::write(entry, style),
-                 "@article{moreau:1998:sums,\n    author = \"Moreau, Ada and Lindqvist, Ivo\",\n    title = \"Sums \\& Products of 100\\% Sets\",\n    year = \"1998\"\n}");
+        QCOMPARE(
+            Bibtex::write(entry, style),
+            "@article{moreau:1998:sums,\n    author = \"Moreau, Ada and Lindqvist, Ivo\",\n    title = \"Sums \\& Products of 100\\% Sets\",\n    year = \"1998\"\n}");
         BibEntry loud = entry;
         loud.fields = {{"title", "ON GÖDEL", false}, {"pages", "5-9", false}, {"month", "jul", true}};
         style.lowerCapitals = true;
-        QCOMPARE(Bibtex::write(loud, style), "@article{moreau:1998:sums,\n    month = jul,\n    pages = \"5--9\",\n    title = \"on gödel\"\n}");
+        QCOMPARE(Bibtex::write(loud, style),
+                 "@article{moreau:1998:sums,\n    month = jul,\n    pages = \"5--9\",\n    title = \"on gödel\"\n}");
     }
 
     void whatIsWrittenReadsBackTheSame() {
@@ -87,14 +90,16 @@ private slots:
     }
 
     void onlyWholeEntriesParse() {
-        const auto entry = Bibtex::parse("% kept by hand\n@PhdThesis(knuth:63, Title = \"Finite {\"}Semifields\", month = jun # \"~3\", YEAR=1963)");
+        const auto entry =
+            Bibtex::parse("% kept by hand\n@PhdThesis(knuth:63, Title = \"Finite {\"}Semifields\", month = jun # \"~3\", YEAR=1963)");
         QVERIFY(entry);
         QCOMPARE(entry->type, "thesis");
         QCOMPARE(entry->key, "knuth:63");
         QCOMPARE(entry->value("title"), "Finite {\"}Semifields");
         QCOMPARE(entry->value("year"), "1963");
         QVERIFY(Bibtex::parse("@misc{key,}"));
-        for (const char *broken : {"", "@article", "@article{", "@article{a, title = {x}", "@article{a, title {x}}", "@article{a, title = {x}} and more", "@article{a, year = }", "not an entry"})
+        for (const char *broken : {"", "@article", "@article{", "@article{a, title = {x}", "@article{a, title {x}}",
+                                   "@article{a, title = {x}} and more", "@article{a, year = }", "not an entry"})
             QVERIFY2(!Bibtex::parse(broken), broken);
         QCOMPARE(Bibtex::extract("Here you go:\n```\n@book{a, title = {B {C}}}\n```"), "@book{a, title = {B {C}}}");
         QCOMPARE(Bibtex::extract("write to me@example"), QString());
@@ -106,7 +111,8 @@ private slots:
         QCOMPARE(Bibtex::missing(book, "biblatex"), QStringList{"author"});
         BibEntry online{"online", "k", {{"title", "T", false}}};
         QCOMPARE(Bibtex::missing(online, "biblatex"), (QStringList{"author or editor", "doi or eprint or url", "year"}));
-        BibEntry dated{"article", "k", {{"title", "T", false}, {"author", "A", false}, {"journaltitle", "J", false}, {"date", "2020-01", false}}};
+        BibEntry dated{
+            "article", "k", {{"title", "T", false}, {"author", "A", false}, {"journaltitle", "J", false}, {"date", "2020-01", false}}};
         QVERIFY(Bibtex::missing(dated, "biblatex").isEmpty());
         QVERIFY(Bibtex::missing({"dataset", "k", {}}, "biblatex").isEmpty());
     }
@@ -114,7 +120,8 @@ private slots:
     void aBibliographyHasNoTwoEqualKeysAndKeepsWhatIsKept() {
         const QList<Paper> papers{paper("/s/b/1.pdf", "Order", "Ada Moreau", 1998), paper("/s/a/2.pdf", "Order again", "Ada Moreau", 1998),
                                   paper("/s/a/3.pdf", "Sets", "", 0), paper("/s/a/4.pdf", "Broken", "", 0)};
-        const QHash<QString, KeptEntry> kept{{"/s/a/2.pdf", {"@misc{moreau:1998:order, title={Mine}}", "you", {}}}, {"/s/a/4.pdf", {"@misc{oops", "you", {}}}};
+        const QHash<QString, KeptEntry> kept{{"/s/a/2.pdf", {"@misc{moreau:1998:order, title={Mine}}", "you", {}}},
+                                             {"/s/a/4.pdf", {"@misc{oops", "you", {}}}};
         BibStyle style;
         auto list = Bibtex::bibliography(papers, kept, style);
         QStringList keys;
@@ -136,13 +143,15 @@ private slots:
                  (QStringList{"10.1145/359545.359563", "10.1016/S0021-9800(69)80032-3"}));
         QCOMPARE(Lookup::arxivId("arXiv:1706.03762v7 [cs.CL] 2 Aug 2023"), "1706.03762");
         QCOMPARE(Lookup::arxivId("arXiv:math.CO/0309136"), "math.CO/0309136");
-        QCOMPARE(Lookup::isbns("ISBN 0-262-16209-1, tel 0-262-16209-2, ISBN-13: 978-0-262-16209-8"), (QStringList{"0262162091", "9780262162098"}));
+        QCOMPARE(Lookup::isbns("ISBN 0-262-16209-1, tel 0-262-16209-2, ISBN-13: 978-0-262-16209-8"),
+                 (QStringList{"0262162091", "9780262162098"}));
     }
 
     void aDoiIsTakenOnlyWhenItIsThisPapers() {
         Registry registry;
         registry.answers["doi.org"] = {200, records::clocks, 0};
-        const auto found = registry.find({"scan0001", "", "Time, Clocks, and the Ordering of\nEvents in a Distributed System\nLeslie Lamport\n10.1145/359545.359563"});
+        const auto found = registry.find(
+            {"scan0001", "", "Time, Clocks, and the Ordering of\nEvents in a Distributed System\nLeslie Lamport\n10.1145/359545.359563"});
         QCOMPARE(found.source, "doi.org");
         QCOMPARE(found.entry.type, "article");
         QCOMPARE(found.entry.value("author"), "Lamport, Leslie");
@@ -163,12 +172,15 @@ private slots:
     void aTitleSearchPicksTheSameTitle() {
         Registry registry;
         registry.answers["api.crossref.org"] = {200, records::titleSearch, 0};
-        const auto found = registry.find({"Language Primitives and Type Discipline for Structured Communication-Based Programming", "Kohei Honda", ""});
+        const auto found =
+            registry.find({"Language Primitives and Type Discipline for Structured Communication-Based Programming", "Kohei Honda", ""});
         QCOMPARE(found.entry.value("doi"), "10.1007/bfb0053567");
         QCOMPARE(found.entry.type, "inproceedings");
         QCOMPARE(found.entry.value("booktitle"), "Programming Languages and Systems");
         QCOMPARE(found.entry.value("author"), "Honda, Kohei and {The Group}");
-        QVERIFY(QUrlQuery(QUrl(registry.asked[0])).queryItemValue("query.bibliographic", QUrl::FullyDecoded).endsWith("Programming Kohei Honda"));
+        QVERIFY(QUrlQuery(QUrl(registry.asked[0]))
+                    .queryItemValue("query.bibliographic", QUrl::FullyDecoded)
+                    .endsWith("Programming Kohei Honda"));
     }
 
     void arxivAndBooksAreRead() {

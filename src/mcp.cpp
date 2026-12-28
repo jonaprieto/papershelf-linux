@@ -99,9 +99,7 @@ struct Tool {
     std::function<Output(Context &)> run;
 };
 
-QJsonObject typed(const char *type, const QString &description) {
-    return {{"type", QLatin1String(type)}, {"description", description}};
-}
+QJsonObject typed(const char *type, const QString &description) { return {{"type", QLatin1String(type)}, {"description", description}}; }
 
 QJsonObject oneOf(const QStringList &values, const QString &description) {
     return {{"type", "string"}, {"enum", QJsonArray::fromStringList(values)}, {"description", description}};
@@ -128,12 +126,15 @@ QJsonObject whichPart() {
 }
 
 qint64 modifiedNow(const QString &path) {
-    struct stat st {};
+    struct stat st{};
     return ::stat(QFile::encodeName(path).constData(), &st) == 0 ? qint64(st.st_mtim.tv_sec) * 1'000'000'000 + st.st_mtim.tv_nsec : 0;
 }
 
 QJsonObject describe(const Paper &paper) {
-    QJsonObject row{{"document_id", paper.documentId}, {"path", paper.path}, {"title", paper.shownTitle()}, {"pages", paper.pages},
+    QJsonObject row{{"document_id", paper.documentId},
+                    {"path", paper.path},
+                    {"title", paper.shownTitle()},
+                    {"pages", paper.pages},
                     {"text_read", paper.indexed}};
     if (!paper.author.isEmpty())
         row["author"] = paper.author;
@@ -185,7 +186,8 @@ Target target(Context &context, const QList<Paper> &papers, const QString &path,
         throw ToolError{QStringLiteral("%1 documents have that title; name one by its path:\n%2").arg(found.size()).arg(paths.join('\n'))};
     }
     if (!QFileInfo(found[0].path).isFile())
-        throw ToolError{QStringLiteral("the file is no longer at %1; open PaperShelf so it can look again, or give its path").arg(found[0].path)};
+        throw ToolError{
+            QStringLiteral("the file is no longer at %1; open PaperShelf so it can look again, or give its path").arg(found[0].path)};
     return {found[0].path, found[0].documentId, found[0]};
 }
 
@@ -241,8 +243,11 @@ QMap<int, QString> readPages(Context &context, const Target &target) {
 }
 
 QJsonObject markRow(const QVariantMap &mark) {
-    QJsonObject row{{"id", mark["id"].toString()}, {"short_id", mark["shortId"].toString()}, {"page", mark["page"].toInt() + 1},
-                    {"kind", mark["type"].toString().toLower()}, {"color", mark["colour"].value<QColor>().name().toUpper()},
+    QJsonObject row{{"id", mark["id"].toString()},
+                    {"short_id", mark["shortId"].toString()},
+                    {"page", mark["page"].toInt() + 1},
+                    {"kind", mark["type"].toString().toLower()},
+                    {"color", mark["colour"].value<QColor>().name().toUpper()},
                     {"meaning", mark["meaning"].toString().isEmpty() ? QStringLiteral("Note") : mark["meaning"].toString()}};
     if (const QString label = mark["label"].toString(); label != QString::number(mark["page"].toInt() + 1))
         row["page_label"] = label;
@@ -260,7 +265,9 @@ QJsonObject markRow(const QVariantMap &mark) {
 }
 
 QString markLine(const QJsonObject &mark) {
-    QString line = QStringLiteral("p. %1 #%2 [%3] \"%4\"").arg(mark["page"].toInt()).arg(mark["short_id"].toString(), mark["meaning"].toString(), mark["quoted"].toString());
+    QString line = QStringLiteral("p. %1 #%2 [%3] \"%4\"")
+                       .arg(mark["page"].toInt())
+                       .arg(mark["short_id"].toString(), mark["meaning"].toString(), mark["quoted"].toString());
     if (mark.contains("note"))
         line += "\n    note: " + mark["note"].toString();
     for (const QJsonValue &reply : mark["replies"].toArray())
@@ -396,7 +403,8 @@ Output listDocuments(Context &context) {
         return std::tuple(-a.opened, -a.added, a.path) < std::tuple(-b.opened, -b.added, b.path);
     });
     QJsonArray rows;
-    QStringList lines{QStringLiteral("%1 documents in the library, %2 with their text read; %3 match.").arg(total).arg(read).arg(papers.size())};
+    QStringList lines{
+        QStringLiteral("%1 documents in the library, %2 with their text read; %3 match.").arg(total).arg(read).arg(papers.size())};
     for (const Paper &paper : papers.mid(offset, limit)) {
         rows.append(describe(paper));
         lines.append(oneLine(paper));
@@ -445,7 +453,8 @@ Output searchDocuments(Context &context) {
         lines.append(QStringLiteral("%1\n    p. %2: \"%3\"").arg(oneLine(papers[hit.path])).arg(hit.page).arg(passage));
     }
     if (read < total)
-        lines.append(QStringLiteral("%1 of %2 documents have not had their text read, so they could not match.").arg(total - read).arg(total));
+        lines.append(
+            QStringLiteral("%1 of %2 documents have not had their text read, so they could not match.").arg(total - read).arg(total));
     QJsonObject data{{"matched", matched}, {"without_text", total - read}, {"documents", rows}};
     if (!rows.isEmpty() && offset + limit < matched)
         data["next_cursor"] = QString::number(offset + limit);
@@ -496,7 +505,8 @@ Output listHighlights(Context &context) {
         rows.append(markRow(mark.toMap()));
         lines.append(markLine(rows.last().toObject()));
     }
-    const QString revision = QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(rows).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex().left(16));
+    const QString revision = QString::fromLatin1(
+        QCryptographicHash::hash(QJsonDocument(rows).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex().left(16));
     QJsonObject data{{"path", paper.path}, {"document_id", paper.id}, {"revision", revision}, {"count", rows.size()}};
     if (context.text("since_revision") == revision) {
         data["changed"] = false;
@@ -526,7 +536,9 @@ Output addHighlight(Context &context) {
         if (places.isEmpty())
             throw ToolError{QStringLiteral("that passage is not on page %1; read_page gives the page's own words").arg(edit.mark.page + 1)};
         if (places.size() > 1)
-            throw ToolError{QStringLiteral("that passage is on page %1 %2 times; quote more of it, so it names one place").arg(edit.mark.page + 1).arg(places.size())};
+            throw ToolError{QStringLiteral("that passage is on page %1 %2 times; quote more of it, so it names one place")
+                                .arg(edit.mark.page + 1)
+                                .arg(places.size())};
         edit.mark.rects = text.lineRects(places[0].first, places[0].second);
     }
     edit.mark.type = kind;
@@ -646,7 +658,8 @@ Output setProfile(Context &context) {
     checkSaved(context.highlighters);
     context.tellWindow();
     const HighlightStyle style = current();
-    return {QStringLiteral("For %1, %2 now means \"%3\".").arg(label, style.colour.name().toUpper(), style.meaning), {{"style", styleRow(style)}}};
+    return {QStringLiteral("For %1, %2 now means \"%3\".").arg(label, style.colour.name().toUpper(), style.meaning),
+            {{"style", styleRow(style)}}};
 }
 
 Output addHighlighter(Context &context) {
@@ -659,7 +672,8 @@ Output addHighlighter(Context &context) {
     checkSaved(context.highlighters);
     context.tellWindow();
     const HighlightStyle style = context.highlighters.resolved({""}).constLast();
-    return {QStringLiteral("Added %1, \"%2\", with style_id %3.").arg(style.colour.name().toUpper(), meaning, id), {{"style", styleRow(style)}}};
+    return {QStringLiteral("Added %1, \"%2\", with style_id %3.").arg(style.colour.name().toUpper(), meaning, id),
+            {{"style", styleRow(style)}}};
 }
 
 QJsonObject bookmarkRow(const Bookmark &bookmark) { return {{"id", bookmark.id}, {"page", bookmark.page}, {"label", bookmark.label}}; }
@@ -688,13 +702,16 @@ Output addBookmark(Context &context) {
     const Target paper = target(context);
     const auto document = open(context, paper);
     const int page = context.page(document->pageCount());
-    const QString label = context.text("label").isEmpty() ? QCoreApplication::translate("Backend", "Page %1").arg(document->pageLabel(page - 1)) : context.text("label");
+    const QString label = context.text("label").isEmpty()
+                              ? QCoreApplication::translate("Backend", "Page %1").arg(document->pageLabel(page - 1))
+                              : context.text("label");
     if (!context.library.addBookmark(paper.path, page, label))
         throw ToolError{context.library.error()};
     context.tellWindow();
     for (const Bookmark &bookmark : context.library.bookmarks(paper.path))
         if (bookmark.page == page)
-            return {QStringLiteral("Page %1 is bookmarked as \"%2\".").arg(page).arg(bookmark.label), {{"bookmark", bookmarkRow(bookmark)}}};
+            return {QStringLiteral("Page %1 is bookmarked as \"%2\".").arg(page).arg(bookmark.label),
+                    {{"bookmark", bookmarkRow(bookmark)}}};
     throw ToolError{"the bookmark was not saved"};
 }
 
@@ -705,7 +722,8 @@ Output renameBookmark(Context &context) {
     if (!context.library.renameBookmark(bookmark.id, bookmark.label))
         throw ToolError{context.library.error()};
     context.tellWindow();
-    return {QStringLiteral("The bookmark on page %1 is now \"%2\".").arg(bookmark.page).arg(bookmark.label), {{"bookmark", bookmarkRow(bookmark)}}};
+    return {QStringLiteral("The bookmark on page %1 is now \"%2\".").arg(bookmark.page).arg(bookmark.label),
+            {{"bookmark", bookmarkRow(bookmark)}}};
 }
 
 Output removeBookmark(Context &context) {
@@ -760,7 +778,8 @@ Output setTags(Context &context) {
     const QList<Target> papers = targets(context);
     const QHash<QString, QStringList> before = context.library.tagsByPath();
     if (!context.library.transaction([&] {
-            return std::all_of(papers.begin(), papers.end(), [&](const Target &paper) { return context.library.changeTags(paper.path, add, remove); });
+            return std::all_of(papers.begin(), papers.end(),
+                               [&](const Target &paper) { return context.library.changeTags(paper.path, add, remove); });
         }))
         throw ToolError{QStringLiteral("no tag was changed: %1").arg(context.library.error())};
     const QHash<QString, QStringList> after = context.library.tagsByPath();
@@ -802,13 +821,18 @@ Output bibliography(Context &context) {
         throw ToolError{"no paper matches"};
     constexpr int most = 500;
     if (papers.size() > most)
-        throw ToolError{QStringLiteral("%1 papers match, and one bibliography holds %2 at most; narrow it with 'query' or 'folder'").arg(papers.size()).arg(most)};
+        throw ToolError{QStringLiteral("%1 papers match, and one bibliography holds %2 at most; narrow it with 'query' or 'folder'")
+                            .arg(papers.size())
+                            .arg(most)};
     const QList<Citation> citations = Bibtex::bibliography(papers, context.library.allBibtex(), style);
     QJsonArray rows;
     int incomplete = 0;
     for (const Citation &citation : citations) {
         incomplete += !citation.parsed || !citation.missing.isEmpty();
-        rows.append(QJsonObject{{"path", citation.path}, {"key", citation.key}, {"kept", citation.kept}, {"parsed", citation.parsed},
+        rows.append(QJsonObject{{"path", citation.path},
+                                {"key", citation.key},
+                                {"kept", citation.kept},
+                                {"parsed", citation.parsed},
                                 {"missing", QJsonArray::fromStringList(citation.missing)}});
     }
     return {Bibtex::document(citations, style), {{"count", citations.size()}, {"incomplete", incomplete}, {"citations", rows}}};
@@ -834,10 +858,12 @@ Output findDuplicates(Context &context) {
     papers.removeIf([&](const Paper &paper) { return !inFolder(paper) || !QFileInfo(paper.path).isFile(); });
     const QStringList dismissed = context.library.dismissedDuplicates();
     const std::atomic<bool> stop = false;
-    const QList<Twins> groups = Copies::find(papers, [&](const QString &path) { return context.library.textOf(path, Copies::openingLength); }, Copies::marks,
-                                             QSet<QString>(dismissed.begin(), dismissed.end()), stop);
+    const QList<Twins> groups = Copies::find(
+        papers, [&](const QString &path) { return context.library.textOf(path, Copies::openingLength); }, Copies::marks,
+        QSet<QString>(dismissed.begin(), dismissed.end()), stop);
     QJsonArray rows;
-    QStringList lines{groups.isEmpty() ? QStringLiteral("No duplicates among %1 documents.").arg(papers.size()) : QStringLiteral("%1 groups of duplicates.").arg(groups.size())};
+    QStringList lines{groups.isEmpty() ? QStringLiteral("No duplicates among %1 documents.").arg(papers.size())
+                                       : QStringLiteral("%1 groups of duplicates.").arg(groups.size())};
     for (const Twins &group : groups) {
         const QString kind = QStringList{"identical", "same_text", "similar_name"}[group.kind];
         QJsonArray documents;
@@ -876,7 +902,8 @@ QList<NewName> namesGiven(Context &context) {
         row.to = paper.paper.folder() + '/' + name;
         if (row.to == row.path)
             continue;
-        if (!Files::free(row.path, row.to) || std::ranges::count(out, row.to, &NewName::to) || std::ranges::count(out, row.path, &NewName::path))
+        if (!Files::free(row.path, row.to) || std::ranges::count(out, row.to, &NewName::to) ||
+            std::ranges::count(out, row.path, &NewName::path))
             throw ToolError{QStringLiteral("%1 is taken or asked for twice; pick another name").arg(row.to)};
         out.append(row);
     }
@@ -901,12 +928,14 @@ Output proposeFileChanges(Context &context) {
         if (context.has("pattern"))
             style.pattern = context.need("pattern");
         if (const QStringList unknown = Naming::unknown(style.pattern); !unknown.isEmpty())
-            throw ToolError{QStringLiteral("the pattern has no field %1; the fields are %2").arg(unknown.first(), Naming::fields().join(", "))};
+            throw ToolError{
+                QStringLiteral("the pattern has no field %1; the fields are %2").arg(unknown.first(), Naming::fields().join(", "))};
         papers.removeIf([](const Paper &paper) { return !QFileInfo(paper.path).isFile(); });
         names = Naming::plan(papers, context.library.allBibtex(), style);
     }
     if (names.size() > mostMoves)
-        throw ToolError{QStringLiteral("%1 files would change; narrow it with folder or query to %2 or fewer").arg(names.size()).arg(mostMoves)};
+        throw ToolError{
+            QStringLiteral("%1 files would change; narrow it with folder or query to %2 or fewer").arg(names.size()).arg(mostMoves)};
     if (names.isEmpty())
         return {"Nothing would change: every name is already as asked.", {{"changes", QJsonArray()}}};
 
@@ -936,14 +965,20 @@ Output proposeFileChanges(Context &context) {
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
         throw ToolError{QStringLiteral("the proposal could not be kept: %1").arg(file.errorString())};
     const bool allowed = context.settings.value("agentsRename").toBool();
-    lines.append(allowed ? QStringLiteral("Show the user these names. To carry them out within %1 minutes, call apply_file_changes with token %2.").arg(proposalMinutes).arg(token)
-                         : QStringLiteral("The user has not let agents rename files, so this can't be carried out from here. They can turn it on in PaperShelf: Settings, AI, Let agents rename files."));
+    lines.append(
+        allowed
+            ? QStringLiteral("Show the user these names. To carry them out within %1 minutes, call apply_file_changes with token %2.")
+                  .arg(proposalMinutes)
+                  .arg(token)
+            : QStringLiteral(
+                  "The user has not let agents rename files, so this can't be carried out from here. They can turn it on in PaperShelf: Settings, AI, Let agents rename files."));
     return {lines.join('\n'), {{"changes", changes}, {"token", token}, {"allowed", allowed}}};
 }
 
 Output applyFileChanges(Context &context) {
     if (!context.settings.value("agentsRename").toBool())
-        throw ToolError{"the user has not let agents rename files; they can turn it on in PaperShelf: Settings, AI, Let agents rename files"};
+        throw ToolError{
+            "the user has not let agents rename files; they can turn it on in PaperShelf: Settings, AI, Let agents rename files"};
     static const QRegularExpression shape("^[0-9a-f]{32}$");
     const QString token = context.need("token");
     QFile file(shape.match(token).hasMatch() ? proposalPath(context, token) : QString());
@@ -953,7 +988,8 @@ Output applyFileChanges(Context &context) {
     for (const QJsonValue &row : QJsonDocument::fromJson(file.readAll()).array()) {
         const Move move{row["from"].toString(), row["to"].toString()};
         if (PdfFile::stamp(move.from) != row["stamp"].toString().toLatin1())
-            throw ToolError{QStringLiteral("nothing was renamed: %1 changed since the proposal; call propose_file_changes again").arg(move.from)};
+            throw ToolError{
+                QStringLiteral("nothing was renamed: %1 changed since the proposal; call propose_file_changes again").arg(move.from)};
         if (!Files::free(move.from, move.to))
             throw ToolError{QStringLiteral("nothing was renamed: %1 is taken now; call propose_file_changes again").arg(move.to)};
         moves.append(move);
@@ -965,122 +1001,240 @@ Output applyFileChanges(Context &context) {
     QJsonArray rows;
     for (const Move &move : std::as_const(done))
         rows.append(QJsonObject{{"from", move.from}, {"to", move.to}});
-    QString text = QStringLiteral("Renamed %1 of %2 files. The user can undo it in PaperShelf's library with Ctrl+Z.").arg(done.size()).arg(moves.size());
+    QString text = QStringLiteral("Renamed %1 of %2 files. The user can undo it in PaperShelf's library with Ctrl+Z.")
+                       .arg(done.size())
+                       .arg(moves.size());
     if (!problems.isEmpty())
         text += "\nLeft alone:\n" + problems.join('\n');
     return {text, {{"renamed", rows}, {"problems", QJsonArray::fromStringList(problems)}}};
 }
 
 const QList<Tool> &tools() {
-    const QString filter = "Terms: title:, author:, name:, folder:, tag:, year:>2019, pages:<30, size:>2mb, is:reading, text:<words inside>.";
+    const QString filter =
+        "Terms: title:, author:, name:, folder:, tag:, year:>2019, pages:<30, size:>2mb, is:reading, text:<words inside>.";
     const QJsonObject inFolder{{"folder", typed("string", "Only papers under this folder of the library.")}};
     const QJsonObject author{{"author", typed("string", "Who signs it. The connected client's name by default.")}};
-    const QJsonObject inScope{{"scope", oneOf({"library", "folder", "document"}, "Where the meaning holds. By default the document or folder given, else the library.")},
+    const QJsonObject inScope{{"scope", oneOf({"library", "folder", "document"},
+                                              "Where the meaning holds. By default the document or folder given, else the library.")},
                               {"folder", typed("string", "Absolute path, for the folder scope.")}};
     const QJsonObject markId{{"id", typed("string", "A mark's id or short_id from list_highlights.")}};
     const QJsonObject bookmarkId{{"id", typed("integer", "A bookmark's id from list_bookmarks.")}};
     static const QList<Tool> all{
-        {"list_documents", "List documents",
+        {"list_documents",
+         "List documents",
          "What the library holds: every paper with its document_id, path, title, author, year and pages, the last opened first. "
-         "Give a query to narrow it. " + filter,
-         with(with({{"query", typed("string", "Words in the title, author or path, and terms such as author:milner year:>1990.")}}, inFolder), whichPart()), {}, Tool::Reads, listDocuments},
-        {"search_documents", "Search the text of every paper",
+         "Give a query to narrow it. " +
+             filter,
+         with(with({{"query", typed("string", "Words in the title, author or path, and terms such as author:milner year:>1990.")}},
+                   inFolder),
+              whichPart()),
+         {},
+         Tool::Reads,
+         listDocuments},
+        {"search_documents",
+         "Search the text of every paper",
          "Full-text search over the text of the whole library, best match first. Each result quotes the passage and gives its page. "
-         "All the words must be in the paper; put a phrase in quotes. Terms narrow it, as in: \"session types\" author:honda year:<2000. " + filter,
-         with(with({{"query", typed("string", "Words, quoted phrases and terms.")}}, inFolder), whichPart()), {"query"}, Tool::Reads, searchDocuments},
-        {"read_document", "Read a document",
+         "All the words must be in the paper; put a phrase in quotes. Terms narrow it, as in: \"session types\" author:honda year:<2000. " +
+             filter,
+         with(with({{"query", typed("string", "Words, quoted phrases and terms.")}}, inFolder), whichPart()),
+         {"query"},
+         Tool::Reads,
+         searchDocuments},
+        {"read_document",
+         "Read a document",
          "A paper's text, page by page.",
          with(whichDocument(), {{"pages", typed("string", "One page or a range, as \"12\" or \"12-20\". The whole paper by default.")},
-                                {"max_characters", typed("integer", "Cut the text here. 200000 by default.")}}), {}, Tool::Reads, readDocument},
-        {"read_page", "Read one page",
+                                {"max_characters", typed("integer", "Cut the text here. 200000 by default.")}}),
+         {},
+         Tool::Reads,
+         readDocument},
+        {"read_page",
+         "Read one page",
          "The text of one page, for reading around a passage or quoting it exactly before add_highlight.",
-         with(whichDocument(), {{"page", typed("integer", "Page number, from 1.")}}), {"page"}, Tool::Reads, readPage},
-        {"list_highlights", "Read what the reader marked",
+         with(whichDocument(), {{"page", typed("integer", "Page number, from 1.")}}),
+         {"page"},
+         Tool::Reads,
+         readPage},
+        {"list_highlights",
+         "Read what the reader marked",
          "Every highlight, underline, strikeout and note in a PDF as the file is now: the text it covers, its note and replies, page, colour "
          "and what the colour means. The best place to start when talking about a paper with its reader. Pass a revision back as "
          "since_revision to learn whether anything changed.",
-         with(whichDocument(), {{"since_revision", typed("string", "A revision from an earlier call.")}}), {}, Tool::Reads, listHighlights},
-        {"add_highlight", "Highlight a passage",
+         with(whichDocument(), {{"since_revision", typed("string", "A revision from an earlier call.")}}),
+         {},
+         Tool::Reads,
+         listHighlights},
+        {"add_highlight",
+         "Highlight a passage",
          "Mark a passage on one page, with a note if given, inside the PDF itself. Case, spaces, line breaks and hyphens in the passage "
          "don't have to match. A passage found twice on the page is refused, so quote enough to name one place.",
          with(with(with(whichDocument(), whichColour()), author),
-              {{"page", typed("integer", "Page number, from 1.")}, {"text", typed("string", "The passage, as read_page gives it.")},
+              {{"page", typed("integer", "Page number, from 1.")},
+               {"text", typed("string", "The passage, as read_page gives it.")},
                {"kind", oneOf({"highlight", "underline", "strikeout"}, "highlight by default.")},
-               {"note", typed("string", "A note on the passage.")}}), {"page", "text"}, Tool::Writes, addHighlight},
-        {"update_highlight", "Change a mark or answer its note",
+               {"note", typed("string", "A note on the passage.")}}),
+         {"page", "text"},
+         Tool::Writes,
+         addHighlight},
+        {"update_highlight",
+         "Change a mark or answer its note",
          "Rewrite a mark's note, add a signed reply under it, or change its colour. To answer something the reader wrote, use reply, which "
          "keeps their note. An empty note clears it.",
          with(with(with(with(whichDocument(), whichColour()), author), markId),
-              {{"note", typed("string", "The new note, in place of the old one.")}, {"reply", typed("string", "A reply to add under the note.")}}),
-         {"id"}, Tool::Writes, updateHighlight},
-        {"remove_highlight", "Remove a mark", "Remove one mark and its note from the PDF. The answer holds what was removed.",
-         with(whichDocument(), markId), {"id"}, Tool::Removes, removeHighlight},
-        {"export_notes", "Export a paper's notes",
+              {{"note", typed("string", "The new note, in place of the old one.")},
+               {"reply", typed("string", "A reply to add under the note.")}}),
+         {"id"},
+         Tool::Writes,
+         updateHighlight},
+        {"remove_highlight",
+         "Remove a mark",
+         "Remove one mark and its note from the PDF. The answer holds what was removed.",
+         with(whichDocument(), markId),
+         {"id"},
+         Tool::Removes,
+         removeHighlight},
+        {"export_notes",
+         "Export a paper's notes",
          "Every mark and note of a paper as Markdown. With save, it is also written beside the PDF as <name>-notes.md.",
-         with(whichDocument(), {{"save", typed("boolean", "Write the notes file too. Off by default.")}}), {}, Tool::Writes, exportNotes},
-        {"get_highlight_profile", "Read what the colours mean",
+         with(whichDocument(), {{"save", typed("boolean", "Write the notes file too. Off by default.")}}),
+         {},
+         Tool::Writes,
+         exportNotes},
+        {"get_highlight_profile",
+         "Read what the colours mean",
          "The highlighters: style_id, colour and meaning, for the library or as one folder or paper sees them.",
-         with(whichDocument(), inScope), {}, Tool::Reads, getProfile},
-        {"set_highlight_profile", "Change what a colour means",
+         with(whichDocument(), inScope),
+         {},
+         Tool::Reads,
+         getProfile},
+        {"set_highlight_profile",
+         "Change what a colour means",
          "Change a highlighter's colour or meaning, for the whole library or for one folder or paper only. reset goes back to the library's.",
          with(with(with(whichDocument(), inScope), whichColour()),
-              {{"meaning", typed("string", "What the colour stands for.")}, {"reset", typed("boolean", "Forget this folder's or paper's own setting.")}}),
-         {"style_id"}, Tool::Writes, setProfile},
-        {"add_highlighter", "Add a highlighter", "Add a colour and its meaning to the library's highlighters.",
+              {{"meaning", typed("string", "What the colour stands for.")},
+               {"reset", typed("boolean", "Forget this folder's or paper's own setting.")}}),
+         {"style_id"},
+         Tool::Writes,
+         setProfile},
+        {"add_highlighter",
+         "Add a highlighter",
+         "Add a colour and its meaning to the library's highlighters.",
          {{"color", typed("string", "Six-digit hex such as #9B59B6.")}, {"meaning", typed("string", "What the colour stands for.")}},
-         {"color", "meaning"}, Tool::Writes, addHighlighter},
-        {"list_tags", "List tags", "Every tag in the library and how many papers carry it. For a tag's papers, give list_documents the query tag:\"name\".",
-         {}, {}, Tool::Reads, listTags},
-        {"set_tags", "Tag and untag papers",
+         {"color", "meaning"},
+         Tool::Writes,
+         addHighlighter},
+        {"list_tags",
+         "List tags",
+         "Every tag in the library and how many papers carry it. For a tag's papers, give list_documents the query tag:\"name\".",
+         {},
+         {},
+         Tool::Reads,
+         listTags},
+        {"set_tags",
+         "Tag and untag papers",
          "Add and remove tags on any number of papers in one call. A tag that is new is created; look at list_tags first and reuse what fits. "
          "Either every paper is changed or none.",
-         {{"documents", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "document_ids or absolute paths."}}},
+         {{"documents",
+           QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "document_ids or absolute paths."}}},
           {"add", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "Tags to add."}}},
           {"remove", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "Tags to take off."}}}},
-         {"documents"}, Tool::Writes, setTags},
-        {"bibliography", "BibTeX for papers",
+         {"documents"},
+         Tool::Writes,
+         setTags},
+        {"bibliography",
+         "BibTeX for papers",
          "BibTeX for the papers named in documents, or for those that query and folder pick; for a tag, the query tag:\"name\". An entry the "
-         "user kept is given as it is; the rest are made from the library's title, author and year. Says which required fields are missing. " + filter,
-         with(inFolder, {{"documents", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "document_ids or absolute paths."}}},
+         "user kept is given as it is; the rest are made from the library's title, author and year. Says which required fields are missing. " +
+             filter,
+         with(inFolder, {{"documents", QJsonObject{{"type", "array"},
+                                                   {"items", QJsonObject{{"type", "string"}}},
+                                                   {"description", "document_ids or absolute paths."}}},
                          {"query", typed("string", "Words in the title, author or path, and terms.")},
-                         {"standard", oneOf({"biblatex", "classic"}, "Whose required fields to check. The user's setting by default.")}}), {}, Tool::Reads, bibliography},
-        {"set_citation", "Keep a paper's BibTeX",
+                         {"standard", oneOf({"biblatex", "classic"}, "Whose required fields to check. The user's setting by default.")}}),
+         {},
+         Tool::Reads,
+         bibliography},
+        {"set_citation",
+         "Keep a paper's BibTeX",
          "Keep one BibTeX entry as the paper's citation, in place of the one there. Use only what the paper or a registry says, and never "
          "invent a DOI, publisher, journal or page range. Look at bibliography first, and keep the key it gives unless asked.",
-         with(whichDocument(), {{"bibtex", typed("string", "One whole BibTeX entry.")}}), {"bibtex"}, Tool::Writes, setCitation},
-        {"find_duplicates", "Find duplicates",
+         with(whichDocument(), {{"bibtex", typed("string", "One whole BibTeX entry.")}}),
+         {"bibtex"},
+         Tool::Writes,
+         setCitation},
+        {"find_duplicates",
+         "Find duplicates",
          "Groups of papers that are copies of each other: identical files, the same opening pages under different bytes, or much the same file name. "
          "The first of each group is the one worth keeping. Changes nothing, and there is no tool that deletes: the user does that in PaperShelf.",
-         {{"folder", typed("string", "Absolute path. Leave it out for the whole library.")}}, {}, Tool::Reads, findDuplicates},
-        {"propose_file_changes", "Propose new file names",
+         {{"folder", typed("string", "Absolute path. Leave it out for the whole library.")}},
+         {},
+         Tool::Reads,
+         findDuplicates},
+        {"propose_file_changes",
+         "Propose new file names",
          "Work out new names for PDFs in the library without changing any. Either give names, one for each document, or give a pattern for the "
          "documents that documents, query and folder pick. A pattern is text with fields in brackets: [title], [author], [year], [date], [journal], "
          "[publisher], [name] (the present name without its date), [folder], [counter], with modifiers such as [author:surname] and [title:max60]. "
          "The user's own pattern and naming rules apply when none is given. Returns the changes and a token.",
-         with(inFolder, {{"names", QJsonObject{{"type", "array"}, {"description", "Names you chose yourself."},
-                                               {"items", QJsonObject{{"type", "object"}, {"properties", QJsonObject{{"document", typed("string", "document_id or absolute path.")}, {"name", typed("string", "The new file name.")}}},
-                                                                     {"required", QJsonArray{"document", "name"}}}}}},
-                         {"documents", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "document_ids or absolute paths."}}},
-                         {"query", typed("string", "Words in the title, author or path, and terms.")},
-                         {"pattern", typed("string", "Such as [author:surname]-[year]-[title:max60].")}}), {}, Tool::Reads, proposeFileChanges},
-        {"apply_file_changes", "Rename files as proposed",
+         with(inFolder,
+              {{"names",
+                QJsonObject{{"type", "array"},
+                            {"description", "Names you chose yourself."},
+                            {"items", QJsonObject{{"type", "object"},
+                                                  {"properties", QJsonObject{{"document", typed("string", "document_id or absolute path.")},
+                                                                             {"name", typed("string", "The new file name.")}}},
+                                                  {"required", QJsonArray{"document", "name"}}}}}},
+               {"documents", QJsonObject{{"type", "array"},
+                                         {"items", QJsonObject{{"type", "string"}}},
+                                         {"description", "document_ids or absolute paths."}}},
+               {"query", typed("string", "Words in the title, author or path, and terms.")},
+               {"pattern", typed("string", "Such as [author:surname]-[year]-[title:max60].")}}),
+         {},
+         Tool::Reads,
+         proposeFileChanges},
+        {"apply_file_changes",
+         "Rename files as proposed",
          "Carry out a proposal from propose_file_changes, after the user agreed to the names. No file is ever replaced, a paper's notes file goes "
          "with it, and nothing is done if any file changed since. Works only when the user has let agents rename files.",
-         {{"token", typed("string", "The token from propose_file_changes.")}}, {"token"}, Tool::Writes, applyFileChanges},
+         {{"token", typed("string", "The token from propose_file_changes.")}},
+         {"token"},
+         Tool::Writes,
+         applyFileChanges},
         {"list_bookmarks", "List bookmarks", "The bookmarks of one paper, by page.", whichDocument(), {}, Tool::Reads, listBookmarks},
-        {"add_bookmark", "Bookmark a page", "Bookmark a page. A page that has one already keeps it.",
-         with(whichDocument(), {{"page", typed("integer", "Page number, from 1.")}, {"label", typed("string", "A name for it.")}}), {"page"}, Tool::Writes, addBookmark},
-        {"rename_bookmark", "Rename a bookmark", "Give a bookmark another name.",
-         with(with(whichDocument(), bookmarkId), {{"label", typed("string", "The new name.")}}), {"id", "label"}, Tool::Writes, renameBookmark},
-        {"remove_bookmark", "Remove a bookmark", "Remove a bookmark. The PDF is not touched.", with(whichDocument(), bookmarkId), {"id"}, Tool::Removes, removeBookmark},
+        {"add_bookmark",
+         "Bookmark a page",
+         "Bookmark a page. A page that has one already keeps it.",
+         with(whichDocument(), {{"page", typed("integer", "Page number, from 1.")}, {"label", typed("string", "A name for it.")}}),
+         {"page"},
+         Tool::Writes,
+         addBookmark},
+        {"rename_bookmark",
+         "Rename a bookmark",
+         "Give a bookmark another name.",
+         with(with(whichDocument(), bookmarkId), {{"label", typed("string", "The new name.")}}),
+         {"id", "label"},
+         Tool::Writes,
+         renameBookmark},
+        {"remove_bookmark",
+         "Remove a bookmark",
+         "Remove a bookmark. The PDF is not touched.",
+         with(whichDocument(), bookmarkId),
+         {"id"},
+         Tool::Removes,
+         removeBookmark},
     };
     return all;
 }
 
 QJsonObject listed(const Tool &tool) {
-    return {{"name", QLatin1String(tool.name)}, {"title", QLatin1String(tool.title)}, {"description", tool.description},
-            {"inputSchema", QJsonObject{{"type", "object"}, {"properties", tool.properties}, {"required", QJsonArray::fromStringList(tool.required)}}},
-            {"annotations", QJsonObject{{"readOnlyHint", tool.effect == Tool::Reads}, {"destructiveHint", tool.effect == Tool::Removes}, {"openWorldHint", false}}}};
+    return {{"name", QLatin1String(tool.name)},
+            {"title", QLatin1String(tool.title)},
+            {"description", tool.description},
+            {"inputSchema",
+             QJsonObject{{"type", "object"}, {"properties", tool.properties}, {"required", QJsonArray::fromStringList(tool.required)}}},
+            {"annotations", QJsonObject{{"readOnlyHint", tool.effect == Tool::Reads},
+                                        {"destructiveHint", tool.effect == Tool::Removes},
+                                        {"openWorldHint", false}}}};
 }
 
 QJsonObject keepFor(QJsonObject result, int seconds) {
@@ -1090,11 +1244,12 @@ QJsonObject keepFor(QJsonObject result, int seconds) {
     return result;
 }
 
-}
+} // namespace
 
 QJsonObject McpServer::call(const QString &name, const QJsonObject &arguments) {
     const auto answer = [](const QString &text, bool failed) {
-        return QJsonObject{{"resultType", "complete"}, {"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", text}}}}, {"isError", failed}};
+        return QJsonObject{
+            {"resultType", "complete"}, {"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", text}}}}, {"isError", failed}};
     };
     try {
         Context context{m_places, m_client, arguments};
@@ -1132,7 +1287,8 @@ QByteArray McpServer::respond(const QByteArray &line) {
 
     const QString stated = params["_meta"].toObject()["io.modelcontextprotocol/protocolVersion"].toString();
     if (!stated.isEmpty() && !revisions.contains(stated))
-        return refuse(id, -32022, "unsupported protocol version: " + stated, {{"supportedVersions", QJsonArray::fromStringList(revisions)}});
+        return refuse(id, -32022, "unsupported protocol version: " + stated,
+                      {{"supportedVersions", QJsonArray::fromStringList(revisions)}});
 
     const QJsonObject me{{"name", "papershelf"}, {"title", "PaperShelf"}, {"version", PAPERSHELF_VERSION}};
     if (method == "initialize") {
@@ -1140,11 +1296,16 @@ QByteArray McpServer::respond(const QByteArray &line) {
         m_client = client["title"].toString(client["name"].toString()).simplified();
         const QString asked = params["protocolVersion"].toString();
         return reply({{"protocolVersion", revisions.contains(asked) ? asked : QStringLiteral("2025-06-18")},
-                      {"capabilities", QJsonObject{{"tools", QJsonObject{{"listChanged", false}}}}}, {"serverInfo", me}, {"instructions", instructions}});
+                      {"capabilities", QJsonObject{{"tools", QJsonObject{{"listChanged", false}}}}},
+                      {"serverInfo", me},
+                      {"instructions", instructions}});
     }
     if (method == "server/discover")
-        return reply(keepFor({{"supportedVersions", QJsonArray::fromStringList(revisions)}, {"capabilities", QJsonObject{{"tools", QJsonObject{}}}},
-                              {"instructions", instructions}, {"_meta", QJsonObject{{"io.modelcontextprotocol/serverInfo", me}}}}, 3600));
+        return reply(keepFor({{"supportedVersions", QJsonArray::fromStringList(revisions)},
+                              {"capabilities", QJsonObject{{"tools", QJsonObject{}}}},
+                              {"instructions", instructions},
+                              {"_meta", QJsonObject{{"io.modelcontextprotocol/serverInfo", me}}}},
+                             3600));
     if (method == "ping")
         return reply({});
     if (method == "tools/list") {

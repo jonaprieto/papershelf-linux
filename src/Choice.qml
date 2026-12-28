@@ -25,7 +25,14 @@ Row {
                 border.color: option.on ? theme.accent : theme.line
                 radius: Math.min(4, theme.radius)
             }
-            contentItem: Label { id: label; text: option.modelData.text; font.pixelSize: 12; color: option.on ? theme.accentForeground : theme.foreground; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            contentItem: Label {
+                id: label
+                text: option.modelData.text
+                font.pixelSize: 12
+                color: option.on ? theme.accentForeground : theme.foreground
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
         }
     }
 }

@@ -67,13 +67,16 @@ private slots:
         put(at("echo.pdf"), "echo one");
         put(at("echo-2.pdf"), "echo the second");
         QList<Paper> papers;
-        for (const char *name : {"alpha.pdf", "alpha-2.pdf", "bravo.pdf", "delta.pdf", "delta (1).pdf", "chapter-1.pdf", "chapter-2.pdf", "echo.pdf", "echo-2.pdf"})
+        for (const char *name : {"alpha.pdf", "alpha-2.pdf", "bravo.pdf", "delta.pdf", "delta (1).pdf", "chapter-1.pdf", "chapter-2.pdf",
+                                 "echo.pdf", "echo-2.pdf"})
             papers.append(paper(at(name)));
         papers.append(paper(at("charlie.pdf"), 0, 12));
         papers.append(paper(at("charlie marked.pdf"), 0, 12));
         papers.append(paper(at("alpha.pdf") + "x", 77, 12));
         const std::atomic<bool> stop = false;
-        const auto text = [&](const QString &path) { return path.contains("charlie") ? "## Page 1\n\n" + QString("the charlie paper ").repeated(30) : QString(); };
+        const auto text = [&](const QString &path) {
+            return path.contains("charlie") ? "## Page 1\n\n" + QString("the charlie paper ").repeated(30) : QString();
+        };
         const auto marks = [&](const QString &path) { return path.endsWith("charlie.pdf") ? 3 : 0; };
         const QList<Twins> found = Copies::find(papers, text, marks, {}, stop);
         QCOMPARE(found.size(), 4);

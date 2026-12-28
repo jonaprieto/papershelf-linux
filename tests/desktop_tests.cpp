@@ -26,8 +26,7 @@ int lines(const QString &path) {
 // A hyprctl that answers with response.json beside it and counts its calls.
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
-    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
-                       + "/response.json'\n");
+    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8() + "/response.json'\n");
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }
@@ -254,7 +253,8 @@ private slots:
         QVERIFY(write(dir.path() + "/language", "ru\n"));
         QVERIFY(write(dir.path() + "/en.json", R"({"%n clips": {"one": "%n clip", "other": "%n clips"},
                                                    "%n files": {"one": "%n file", "other": "%n files"}})"));
-        QVERIFY(write(dir.path() + "/ru.json", R"({"%n clips": {"one": "%n клип", "few": "%n клипа", "many": "%n клипов", "other": "%n клипа"}})"));
+        QVERIFY(write(dir.path() + "/ru.json",
+                      R"({"%n clips": {"one": "%n клип", "few": "%n клипа", "many": "%n клипов", "other": "%n клипа"}})"));
 
         Translator translator(dir.path() + "/language", dir.path());
         QCOMPARE(translator.translate("Main", "%n clips", nullptr, 21), QString("%n клип"));
@@ -276,8 +276,8 @@ private slots:
             const QJsonValue value = english.value(it.key());
             if (value.isUndefined())
                 problems << "missing from en.json: " + it.key();
-            else if (it.value() && (value.toObject().keys() != QStringList{"one", "other"}
-                                    || value.toObject().value("other").toString() != it.key()))
+            else if (it.value() &&
+                     (value.toObject().keys() != QStringList{"one", "other"} || value.toObject().value("other").toString() != it.key()))
                 problems << "counted, so needs its one and other forms: " + it.key();
             else if (!it.value() && value.toString() != it.key())
                 problems << "should be itself: " + it.key();

@@ -31,9 +31,28 @@ AbstractButton {
             id: row
             anchors.centerIn: parent
             spacing: 5
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; visible: !pill.small; width: 8; height: 8; radius: 4; color: pill.tint }
-            Label { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, Math.max(12, pill.widest - pill.around)); text: pill.name; elide: Text.ElideRight; font.pixelSize: pill.small ? 10 : 12 }
-            Label { anchors.verticalCenter: parent.verticalCenter; visible: pill.tally >= 0; text: pill.tally.toLocaleString(Qt.locale(), 'f', 0); font.pixelSize: 10; opacity: 0.55 }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !pill.small
+                width: 8
+                height: 8
+                radius: 4
+                color: pill.tint
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, Math.max(12, pill.widest - pill.around))
+                text: pill.name
+                elide: Text.ElideRight
+                font.pixelSize: pill.small ? 10 : 12
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: pill.tally >= 0
+                text: pill.tally.toLocaleString(Qt.locale(), 'f', 0)
+                font.pixelSize: 10
+                opacity: 0.55
+            }
             Glyph {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: pill.glyph !== ""
