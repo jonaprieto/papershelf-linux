@@ -262,6 +262,17 @@ author = CASE WHEN json_extract(document_info, '$.edited') THEN author ELSE coal
     return good ? id : QString();
 }
 
+void Library::readDetails(Paper &paper) {
+    Statement find(*this, R"sql(SELECT d.title, d.author, coalesce(json_extract(d.document_info, '$.year'), f.year)
+FROM locations l JOIN documents d ON d.id = l.document_id JOIN file_facts f ON f.path = l.path WHERE l.path = ?)sql");
+    find.bind(paper.path);
+    if (!find.next())
+        return;
+    paper.title = find.text(0);
+    paper.author = find.text(1);
+    paper.year = int(find.number(2));
+}
+
 bool Library::saveDetails(const QString &path, const QString &title, const QString &author, int year) {
     return Statement(*this, R"sql(UPDATE documents SET title = ?, author = ?,
 document_info = json_set(document_info, '$.edited', json('true'), '$.year', nullif(?, 0))

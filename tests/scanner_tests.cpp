@@ -105,6 +105,29 @@ private slots:
         QCOMPARE(library.papers().size(), 3);
     }
 
+    void detailsYouWroteOutliveAnotherRead() {
+        QTemporaryDir dir;
+        const QString root = QDir(dir.path()).canonicalPath() + "/shelf";
+        const QString path = root + "/one.pdf";
+        pdf(path, "Printed Title", "alpha");
+        Indexer indexer(dir.filePath("l.sqlite"));
+        indexer.start();
+        indexer.setSources({root}, true, true, true);
+        Library library(dir.filePath("l.sqlite"));
+        QVERIFY(library.saveDetails(path, "My Title", "Me", 1999));
+        QSignalSpy updated(&indexer, &Indexer::updated);
+        QTRY_COMPARE(library.textCount(), 1);
+        pdf(path, "Printed Title", "another text, so the file is read again");
+        QTRY_COMPARE(library.pathsMatchingText("another"), QStringList{path});
+        QVERIFY(updated.size() >= 3);
+        for (const QVariantList &signal : std::as_const(updated)) {
+            const Paper paper = signal[0].value<QList<Paper>>().first();
+            QCOMPARE(paper.title, "My Title");
+            QCOMPARE(paper.author, "Me");
+            QCOMPARE(paper.year, 1999);
+        }
+    }
+
     void anUnpluggedSourceKeepsItsPapers() {
         QTemporaryDir dir;
         const QString root = QDir(dir.path()).canonicalPath() + "/drive";

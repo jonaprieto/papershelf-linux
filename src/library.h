@@ -75,6 +75,7 @@ public:
     QList<Paper> papers();
     QString documentAt(const QString &path);
     QString ensureDocument(const Paper &paper);
+    void readDetails(Paper &paper);
     bool saveDetails(const QString &path, const QString &title, const QString &author, int year);
     bool saveFacts(const Paper &paper);
     bool forgetFile(const QString &path);

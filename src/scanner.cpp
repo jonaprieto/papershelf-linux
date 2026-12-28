@@ -401,6 +401,7 @@ void Indexer::scan() {
                 paper.documentId = m_library->ensureDocument(paper);
                 if (paper.documentId.isEmpty() || !m_library->saveFacts(paper) || !m_library->markTextStale(paper.documentId))
                     return false;
+                m_library->readDetails(paper);
                 paper.page = m_library->readingPage(paper.path);
                 paper.added = known == m_known.constEnd() ? QDateTime::currentSecsSinceEpoch() : known->added;
                 paper.opened = known == m_known.constEnd() ? 0 : known->opened;
@@ -452,6 +453,7 @@ void Indexer::indexNext() {
             }
             Paper &paper = m_known[paths[i]];
             paper.indexed = true;
+            m_library->readDetails(paper);
             papers.append(paper);
         }
         return true;
