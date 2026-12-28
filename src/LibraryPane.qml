@@ -127,7 +127,7 @@ Item {
             id: picture
             anchors.fill: parent
             asynchronous: true
-            readonly property real tall: implicitHeight / Math.max(1, implicitWidth)
+            readonly property real tall: sourceSize.height / Math.max(1, sourceSize.width)
             objectName: "cover " + cover.path.split("/").pop()
             fillMode: tall > 1.15 && tall < 1.6 ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             verticalAlignment: fillMode === Image.PreserveAspectCrop ? Image.AlignTop : Image.AlignVCenter

@@ -447,6 +447,32 @@ private slots:
         QCOMPARE(app.warnings, QStringList());
     }
 
+    void rowsAreReusedForPagesOfAnotherShape() {
+        App app;
+        app.papers();
+        for (int i = 0; i < 40; ++i) {
+            const QString path = app.shelf(QStringLiteral("z%1.pdf").arg(i, 2, 10, QChar('0')));
+            if (i % 2) {
+                writeSample(path, {});
+                continue;
+            }
+            QPdfWriter writer(path);
+            writer.setPageSize(QPageSize(QSizeF(400, 225), QPageSize::Point));
+            QPainter(&writer).drawText(100, 100, "slide");
+        }
+        app.start();
+        QVERIFY(app.shelved(43));
+        app.press(Qt::Key_2, Qt::ControlModifier);
+        QTRY_COMPARE(app.at("list")->property("count").toInt(), 43);
+        app.at("list")->forceActiveFocus();
+        for (int i = 0; i < 42; ++i) {
+            app.press('j');
+            QTest::qWait(20);
+        }
+        QTRY_COMPARE(app.at("list")->property("currentIndex").toInt(), 42);
+        QCOMPARE(app.warnings, QStringList());
+    }
+
     void theNotesFollowThePageAndTakeItThere() {
         App app;
         QList<QStringList> pages;
