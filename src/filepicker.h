@@ -9,7 +9,7 @@ class FilePicker : public QObject {
 
 public:
     explicit FilePicker(QObject *parent = nullptr) : QObject(parent) {}
-    virtual ~FilePicker() = default;
+    ~FilePicker() override = default;
 
     virtual void openPapers() = 0;
     virtual void addFolders() = 0;

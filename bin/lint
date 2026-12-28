@@ -15,6 +15,10 @@ for file in src/*.qml; do
   "$qt/qmlformat" "$file" | diff -u "$file" - || { echo "Run bin/lint --fix"; exit 1; }
 done
 "$qt/qmllint" --max-warnings 0 --unqualified disable -i src/qmldir src/*.qml
+cmake -S . -B build/lint -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
+cmake --build build/lint --target papershelf_core_autogen >/dev/null
+printf '%s\n' src/*.cpp | grep -vE '/(portalfilepicker|theme|translator)\.cpp$' |
+  xargs -P "$(nproc)" -n 1 clang-tidy -p build/lint --quiet 2>/dev/null
 desktop-file-validate share/*.desktop
 for script in bin/*; do bash -n "$script"; done
 echo "Lint passed."

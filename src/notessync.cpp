@@ -70,7 +70,7 @@ void NotesSync::check() {
     const QString found = file();
     if (state == m_state && found == m_file)
         return;
-    m_state = state;
+    m_state = std::move(state);
     m_file = found;
     emit changed();
 }

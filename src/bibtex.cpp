@@ -164,7 +164,7 @@ QStringList people(const QString &authors) {
 }
 
 QString familyFirst(const QString &name) {
-    const QString clean = name.simplified();
+    QString clean = name.simplified();
     if (clean.contains(','))
         return clean;
     const QStringList words = clean.split(' ');

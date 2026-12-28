@@ -273,9 +273,7 @@ void FolderWatcher::drain() {
             if (event->len == 0 || event->name[0] == '.')
                 continue;
             const QByteArray name(event->name);
-            if (event->mask & IN_ISDIR)
-                relevant = true;
-            else if (name.toLower().endsWith(".pdf") && !(event->mask & IN_CREATE))
+            if ((event->mask & IN_ISDIR) || (name.toLower().endsWith(".pdf") && !(event->mask & IN_CREATE)))
                 relevant = true;
         }
     }

@@ -541,7 +541,7 @@ int Library::readingPage(const QString &path) {
 }
 
 QString Library::documentFor(const QString &path) {
-    const QString known = documentAt(path);
+    QString known = documentAt(path);
     if (!known.isEmpty())
         return known;
     Paper paper;

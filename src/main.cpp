@@ -64,7 +64,7 @@ int main(int argc, char *argv[]) {
 
     QQmlApplicationEngine engine;
     engine.addImageProvider("page", new PageImages(backend.settings()->value("renderThreads").toInt()));
-    engine.addImageProvider("cover", new CoverImages(places.cache + "/covers"));
+    engine.addImageProvider("cover", new CoverImages(places.covers()));
     QObject::connect(&translator, &Translator::changed, backend.commands(), &Commands::refresh);
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);

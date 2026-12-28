@@ -126,7 +126,7 @@ void Tabs::arrange(Document *wanted, bool tabsMoved) {
         m_shown[1] = nullptr;
     for (int pane = 0; m_split > 0 && pane < 2; ++pane)
         if (const auto index = m_tabs.indexOf(m_shown[pane]); index < 0 || paneOf(int(index)) != pane)
-            m_shown[pane] = qobject_cast<Document *>(m_tabs[pane == 0 ? 0 : m_split]);
+            m_shown[pane] = static_cast<Document *>(m_tabs[pane == 0 ? 0 : m_split]);
     if (m_current >= 0)
         for (Document *document : m_shown)
             if (document)
@@ -161,11 +161,14 @@ Document *Tabs::takeTab(int index) {
     const int pane = paneOf(index);
     if (m_shown[pane] == m_tabs[index])
         m_shown[pane] = neighbour(index);
-    if (index < m_split && --m_split == 0) {
+    const bool onLeft = index < m_split;
+    if (onLeft)
+        --m_split;
+    if (onLeft && m_split == 0) {
         m_shown = {m_shown[1], nullptr};
         m_pane = 0;
     }
-    return qobject_cast<Document *>(m_tabs.takeAt(index));
+    return static_cast<Document *>(m_tabs.takeAt(index));
 }
 
 void Tabs::putBeside(int index) {
@@ -201,7 +204,7 @@ void Tabs::toggleSplit() {
         emit message(tr("Open a second paper to read two side by side."));
         return;
     }
-    Document *left = m_shown[0] ? m_shown[0] : qobject_cast<Document *>(m_tabs.first());
+    Document *left = m_shown[0] ? m_shown[0] : static_cast<Document *>(m_tabs.first());
     Document *right = neighbour(int(m_tabs.indexOf(left)));
     m_tabs.removeOne(right);
     m_split = int(m_tabs.size());
@@ -228,7 +231,7 @@ void Tabs::otherPane() {
 
 void Tabs::settle(const QStringList &paths) {
     for (QObject *tab : std::as_const(m_tabs))
-        if (auto *document = qobject_cast<Document *>(tab); paths.contains(document->path()))
+        if (auto *document = static_cast<Document *>(tab); paths.contains(document->path()))
             document->finish();
 }
 
@@ -251,7 +254,7 @@ void Tabs::closeAll() {
     m_split = 0;
     arrange(nullptr);
     for (QObject *tab : tabs) {
-        retire(qobject_cast<Document *>(tab));
+        retire(static_cast<Document *>(tab));
         tab->deleteLater();
     }
 }
@@ -261,7 +264,7 @@ void Tabs::remember() {
         QStringList out;
         for (QObject *tab : documents)
             if (tab)
-                out.append(qobject_cast<Document *>(tab)->path());
+                out.append(static_cast<Document *>(tab)->path());
         return out;
     };
     m_settings.set("openTabs", paths(m_tabs));
@@ -271,6 +274,7 @@ void Tabs::remember() {
 }
 
 void Tabs::retire(Document *document) {
+    Q_ASSERT(document);
     document->finish();
     if (m_pageTimers.take(document)->isActive())
         savePage(document);
@@ -279,7 +283,7 @@ void Tabs::retire(Document *document) {
 
 void Tabs::finishAll() {
     for (QObject *tab : std::as_const(m_tabs))
-        retire(qobject_cast<Document *>(tab));
+        retire(static_cast<Document *>(tab));
     qDeleteAll(std::exchange(m_tabs, {}));
 }
 
@@ -288,7 +292,7 @@ void Tabs::follow(const QList<Move> &moves) {
     for (const Move &move : moves)
         places.insert(move.from, move.to);
     for (QObject *tab : std::as_const(m_tabs)) {
-        auto *document = qobject_cast<Document *>(tab);
+        auto *document = static_cast<Document *>(tab);
         if (const QString place = places.value(document->path()); !place.isEmpty())
             document->setPath(place);
     }
@@ -304,7 +308,7 @@ void Tabs::closePapers(const QStringList &paths) {
 
 void Tabs::retitle() {
     for (QObject *tab : std::as_const(m_tabs)) {
-        auto *document = qobject_cast<Document *>(tab);
+        auto *document = static_cast<Document *>(tab);
         if (const Paper *paper = m_shelf.paper(document->path()))
             document->setTitle(paper->shownTitle());
     }
@@ -312,12 +316,12 @@ void Tabs::retitle() {
 
 void Tabs::setTitle(const QString &path, const QString &title) {
     for (QObject *tab : std::as_const(m_tabs))
-        if (auto *document = qobject_cast<Document *>(tab); document->path() == path)
+        if (auto *document = static_cast<Document *>(tab); document->path() == path)
             document->setTitle(title.isEmpty() ? QFileInfo(path).completeBaseName() : title);
 }
 
 void Tabs::reloadLocked() {
     for (QObject *tab : std::as_const(m_tabs))
-        if (auto *document = qobject_cast<Document *>(tab); document->locked())
+        if (auto *document = static_cast<Document *>(tab); document->locked())
             document->reload();
 }

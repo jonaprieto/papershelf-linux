@@ -149,7 +149,6 @@ Settings::~Settings() {
 
 QVariant Settings::fitted(const QString &key, const QVariant &input, const QVariant &current) {
     const QVariant &standard = defaults()[key];
-    QVariant value = input;
     switch (standard.typeId()) {
     case QMetaType::Bool:
         return input.typeId() == QMetaType::Bool ? input : current;

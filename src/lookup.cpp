@@ -14,7 +14,7 @@ QString first(const QJsonValue &value) { return (value.isArray() ? value.toArray
 
 QString names(const QJsonValue &people) {
     QStringList out;
-    for (const QJsonValue &person : people.toArray()) {
+    for (const QJsonValue person : people.toArray()) {
         const QString family = Bibtex::escape(person["family"].toString().simplified());
         const QString given = Bibtex::escape(person["given"].toString().simplified());
         const QString whole = person[person["literal"].isString() ? "literal" : "name"].toString().simplified();
@@ -145,7 +145,7 @@ QList<BibEntry> Lookup::readDoi(const QByteArray &body) { return {fromCsl(QJsonD
 
 QList<BibEntry> Lookup::readSearch(const QByteArray &body) {
     QList<BibEntry> out;
-    for (const QJsonValue &item : QJsonDocument::fromJson(body)["message"]["items"].toArray())
+    for (const QJsonValue item : QJsonDocument::fromJson(body)["message"]["items"].toArray())
         out.append(fromCsl(item.toObject()));
     return out;
 }
@@ -196,7 +196,7 @@ QList<BibEntry> Lookup::readBook(const QByteArray &body) {
         const QJsonValue book = it.value();
         BibEntry entry{"book", {}, {}};
         QStringList authors;
-        for (const QJsonValue &author : book["authors"].toArray())
+        for (const QJsonValue author : book["authors"].toArray())
             authors.append(Bibtex::escape(Bibtex::familyFirst(author["name"].toString())));
         static const QRegularExpression year("\\b(1[4-9]\\d\\d|20\\d\\d)\\b");
         entry.set("title", Bibtex::escape(book["title"].toString()));

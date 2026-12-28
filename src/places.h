@@ -14,4 +14,5 @@ struct Places {
     QString settings() const { return config + "/settings.json"; }
     QString highlighters() const { return config + "/highlight-profile.json"; }
     QString covers() const { return cache + "/covers"; }
+    QString proposal(const QString &token) const { return cache + "/proposals/" + token + ".json"; }
 };

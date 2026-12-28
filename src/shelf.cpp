@@ -416,7 +416,7 @@ void Shelf::filter() {
             emit dataChanged(index(0), index(int(m_visible.size()) - 1));
     } else {
         beginResetModel();
-        m_visible = visible;
+        m_visible = std::move(visible);
         endResetModel();
     }
     emit filtered();

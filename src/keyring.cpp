@@ -35,7 +35,7 @@ void Keyring::load() {
         if (code != 0)
             return;
         const QJsonArray saved = QJsonDocument::fromJson(m_read.readAllStandardOutput()).array();
-        for (const QJsonValue &password : saved)
+        for (const QJsonValue password : saved)
             m_kept.append(password.toString());
         if (!m_kept.isEmpty()) {
             m_passwords = m_kept + m_passwords;

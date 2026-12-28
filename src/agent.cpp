@@ -9,6 +9,7 @@
 namespace {
 
 const QStringList supported{"claude", "codex", "pi", "local"};
+constexpr int longestComplaint = 300;
 
 bool installed(const QString &command) { return !QStandardPaths::findExecutable(command).isEmpty(); }
 
@@ -36,16 +37,15 @@ Agent::Agent(Settings &settings, QObject *parent) : QObject(parent), m_settings(
         if (!m_buffer.isEmpty())
             readLine(m_buffer);
         m_buffer.clear();
+        const bool answered = status == QProcess::NormalExit && code == 0 && !m_answer.trimmed().isEmpty();
         if (m_stopped && !m_error.isEmpty())
             emit changed();
-        else if (m_stopped)
+        else if (m_stopped || answered)
             end({});
-        else if (status != QProcess::NormalExit || code != 0 || m_answer.trimmed().isEmpty())
-            end(m_error.isEmpty()
-                    ? tr("%1 did not answer. %2").arg(name(), QString::fromUtf8(m_complaint).trimmed().section('\n', -1).left(300))
-                    : m_error);
         else
-            end({});
+            end(m_error.isEmpty() ? tr("%1 did not answer. %2")
+                                        .arg(name(), QString::fromUtf8(m_complaint).trimmed().section('\n', -1).left(longestComplaint))
+                                  : m_error);
     });
     connect(&m_overlay, &QProcess::finished, this, [this](int code) {
         const QStringList overlay = QString::fromUtf8(m_overlay.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
@@ -63,8 +63,8 @@ Agent::Agent(Settings &settings, QObject *parent) : QObject(parent), m_settings(
         QVariantList accounts;
         const QJsonDocument answer = QJsonDocument::fromJson(m_accountList.readAllStandardOutput());
         const QJsonArray providers = answer.isArray() ? answer.array() : answer["providers"].toArray();
-        for (const QJsonValue &provider : providers)
-            for (const QJsonValue &account : provider["accounts"].toArray())
+        for (const QJsonValue provider : providers)
+            for (const QJsonValue account : provider["accounts"].toArray())
                 if (account["active"].toBool())
                     accounts.append(QVariantMap{{"provider", provider["provider"].toString()},
                                                 {"plan", account["plan"].toString()},

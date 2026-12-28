@@ -44,12 +44,10 @@ Output findDuplicates(Context &context) {
     return {lines.join('\n'), {{"groups", rows}}};
 }
 
-constexpr int proposalMinutes = 15;
+constexpr std::chrono::minutes proposalLasts{15};
 constexpr int mostMoves = 500;
 
-QString proposalPath(const Context &context, const QString &token) { return context.places.cache + "/proposals/" + token + ".json"; }
-
-bool tooOld(const QFileInfo &proposal) { return proposal.lastModified() < QDateTime::currentDateTime().addSecs(-proposalMinutes * 60); }
+bool tooOld(const QFileInfo &proposal) { return proposal.lastModified() < QDateTime::currentDateTime().addDuration(-proposalLasts); }
 
 QList<NewName> namesGiven(Context &context) {
     QList<NewName> out;
@@ -120,12 +118,12 @@ Output proposeFileChanges(Context &context) {
         changes.append(row);
     }
     const QString token = QUuid::createUuid().toString(QUuid::Id128);
-    const QDir folder(QFileInfo(proposalPath(context, token)).absolutePath());
+    const QDir folder(QFileInfo(context.places.proposal(token)).absolutePath());
     folder.mkpath(".");
     for (const QFileInfo &old : folder.entryInfoList({"*.json"}, QDir::Files))
         if (tooOld(old))
             QFile::remove(old.filePath());
-    QSaveFile file(proposalPath(context, token));
+    QSaveFile file(context.places.proposal(token));
     const QByteArray bytes = QJsonDocument(moves).toJson(QJsonDocument::Compact);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
         throw ToolError{QStringLiteral("the proposal could not be kept: %1").arg(file.errorString())};
@@ -133,7 +131,7 @@ Output proposeFileChanges(Context &context) {
     lines.append(
         allowed
             ? QStringLiteral("Show the user these names. To carry them out within %1 minutes, call apply_file_changes with token %2.")
-                  .arg(proposalMinutes)
+                  .arg(proposalLasts.count())
                   .arg(token)
             : QStringLiteral(
                   "The user has not let agents rename files, so this can't be carried out from here. They can turn it on in PaperShelf: Settings, AI, Let agents rename files."));
@@ -146,7 +144,7 @@ Output applyFileChanges(Context &context) {
             "the user has not let agents rename files; they can turn it on in PaperShelf: Settings, AI, Let agents rename files"};
     static const QRegularExpression shape("^[0-9a-f]{32}$");
     const QString token = context.need("token");
-    QFile file(shape.match(token).hasMatch() ? proposalPath(context, token) : QString());
+    QFile file(shape.match(token).hasMatch() ? context.places.proposal(token) : QString());
     if (!file.open(QIODevice::ReadOnly) || tooOld(QFileInfo(file)))
         throw ToolError{"there is no such proposal, or it is too old; call propose_file_changes again"};
     QList<Move> moves;
