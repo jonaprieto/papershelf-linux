@@ -15,12 +15,21 @@ Panel {
         LayoutMirroring.enabled: panel.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        RowLayout {
-            Layout.fillWidth: true
-            Label { Layout.fillWidth: true; text: qsTr("Keyboard shortcuts"); font.pixelSize: 17; font.bold: true }
-            Btn { text: qsTr("Change them"); onClicked: { panel.close(); win.openSettings("keyboard") } }
-            IconBtn { glyph: "close"; tip: qsTr("Close"); onClicked: panel.close() }
+        PanelTitle {
+            text: qsTr("Keyboard shortcuts")
+            onClosed: panel.close()
+            Btn {
+                text: qsTr("Change them")
+                onClicked: {
+                    panel.close();
+                    win.openSettings("keyboard");
+                }
+            }
         }
-        KeyList { Layout.fillWidth: true; Layout.fillHeight: true; focus: true }
+        KeyList {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            focus: true
+        }
     }
 }

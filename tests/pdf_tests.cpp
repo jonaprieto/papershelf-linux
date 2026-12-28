@@ -48,7 +48,8 @@ class PdfTests : public QObject {
 
 private slots:
     void readsPagesTextAndInfo() {
-        const QString path = sample("a.pdf", {.title = "On Shelves", .author = "Ada L.", .pages = {{"First page", "second line"}, {"Another"}}});
+        const QString path =
+            sample("a.pdf", {.title = "On Shelves", .author = "Ada L.", .pages = {{"First page", "second line"}, {"Another"}}});
         PdfFile file;
         QVERIFY(file.open(path));
         QCOMPARE(file.pageCount(), 2);
@@ -212,15 +213,15 @@ private slots:
     }
 
     void identifiersMatchTheMacApp() {
-        QCOMPARE(MarkIds::fullId(2, "Highlight", QRectF(72, 700.25, 120.5, 12)),
-                 "3-" + [] {
-                     quint64 hash = 0xcbf29ce484222325ULL;
-                     for (const char byte : QByteArray("3|Highlight|72.0,700.2,120.5,12.0")) {
-                         hash ^= quint8(byte);
-                         hash *= 0x100000001b3ULL;
-                     }
-                     return QString::number(hash, 36);
-                 }());
+        QCOMPARE(
+            MarkIds::fullId(2, "Highlight", QRectF(72, 700.25, 120.5, 12)), "3-" + [] {
+                quint64 hash = 0xcbf29ce484222325ULL;
+                for (const char byte : QByteArray("3|Highlight|72.0,700.2,120.5,12.0")) {
+                    hash ^= quint8(byte);
+                    hash *= 0x100000001b3ULL;
+                }
+                return QString::number(hash, 36);
+            }());
         Mark a, b;
         a.id = "1-abc";
         b.id = "1-abd";
@@ -260,7 +261,7 @@ private slots:
         std::atomic<int> read = 0;
         for (int i = 0; i < 160; ++i) {
             const QString path = dir.filePath(QStringLiteral("%1.pdf").arg(i));
-            QVERIFY(writeSample(path, sample));
+            writeSample(path, sample);
             pool.start([path, &read] {
                 PdfFile file;
                 file.open(path);

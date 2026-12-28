@@ -17,7 +17,11 @@ ColumnLayout {
         delegate: ColumnLayout {
             id: row
             required property int index
-            readonly property var style: editor.styles[index] || ({ id: "", colour: "#000000", meaning: "" })
+            readonly property var style: editor.styles[index] || ({
+                    id: "",
+                    colour: "#000000",
+                    meaning: ""
+                })
             readonly property bool own: editor.scope !== "" && editor.styles.length > 0 && backend.highlighters.overridden(style.id, editor.scope)
             Layout.fillWidth: true
             spacing: 6
@@ -25,7 +29,13 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Label { Layout.preferredWidth: 14; text: row.index < 9 ? row.index + 1 : ""; font.pixelSize: 11; opacity: 0.5; horizontalAlignment: Text.AlignHCenter }
+                Label {
+                    Layout.preferredWidth: 14
+                    text: row.index < 9 ? row.index + 1 : ""
+                    font.pixelSize: Look.small
+                    opacity: Look.faint
+                    horizontalAlignment: Text.AlignHCenter
+                }
                 AbstractButton {
                     id: swatch
                     objectName: "styleSwatch" + row.index
@@ -34,7 +44,17 @@ ColumnLayout {
                     focusPolicy: Qt.NoFocus
                     Accessible.name: qsTr("Change the colour")
                     onClicked: editor.picking = editor.picking === row.index ? -1 : row.index
-                    contentItem: Item { Rectangle { anchors.centerIn: parent; width: 24; height: 24; radius: Math.min(6, theme.radius + 2); color: row.style.colour; border.width: editor.picking === row.index ? 2 : 1; border.color: editor.picking === row.index ? theme.foreground : theme.line } }
+                    contentItem: Item {
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 24
+                            height: 24
+                            radius: Math.min(6, theme.radius + 2)
+                            color: row.style.colour
+                            border.width: editor.picking === row.index ? 2 : 1
+                            border.color: editor.picking === row.index ? theme.foreground : theme.line
+                        }
+                    }
                     ToolTip.visible: hovered
                     ToolTip.delay: 400
                     ToolTip.text: qsTr("Change the colour")
@@ -44,12 +64,45 @@ ColumnLayout {
                     Layout.fillWidth: true
                     hint: qsTr("What this colour means")
                     text: row.style.meaning
-                    onEditingFinished: if (text !== row.style.meaning) backend.highlighters.setMeaning(row.style.id, text.trim(), editor.scope)
+                    onEditingFinished: if (text !== row.style.meaning)
+                        backend.highlighters.setMeaning(row.style.id, text.trim(), editor.scope)
                 }
-                IconBtn { visible: row.own; glyph: "undo"; tip: qsTr("Use the wider setting again"); onClicked: backend.highlighters.clearOverride(row.style.id, editor.scope) }
-                IconBtn { visible: editor.scope === ""; enabled: row.index > 0; glyph: "up"; size: 14; implicitWidth: 26; tip: qsTr("Move up"); onClicked: backend.highlighters.move(row.index, row.index - 1) }
-                IconBtn { visible: editor.scope === ""; enabled: row.index < editor.styles.length - 1; glyph: "down"; size: 14; implicitWidth: 26; tip: qsTr("Move down"); onClicked: backend.highlighters.move(row.index, row.index + 1) }
-                IconBtn { visible: editor.scope === ""; enabled: editor.styles.length > 1; glyph: "trash"; size: 15; implicitWidth: 28; tip: qsTr("Remove this highlighter"); onClicked: { editor.picking = -1; backend.highlighters.remove(row.style.id) } }
+                IconBtn {
+                    visible: row.own
+                    glyph: "undo"
+                    tip: qsTr("Use the wider setting again")
+                    onClicked: backend.highlighters.clearOverride(row.style.id, editor.scope)
+                }
+                IconBtn {
+                    visible: editor.scope === ""
+                    enabled: row.index > 0
+                    glyph: "up"
+                    size: 14
+                    implicitWidth: 26
+                    tip: qsTr("Move up")
+                    onClicked: backend.highlighters.move(row.index, row.index - 1)
+                }
+                IconBtn {
+                    visible: editor.scope === ""
+                    enabled: row.index < editor.styles.length - 1
+                    glyph: "down"
+                    size: 14
+                    implicitWidth: 26
+                    tip: qsTr("Move down")
+                    onClicked: backend.highlighters.move(row.index, row.index + 1)
+                }
+                IconBtn {
+                    visible: editor.scope === ""
+                    enabled: editor.styles.length > 1
+                    glyph: "trash"
+                    size: 15
+                    implicitWidth: 28
+                    tip: qsTr("Remove this highlighter")
+                    onClicked: {
+                        editor.picking = -1;
+                        backend.highlighters.remove(row.style.id);
+                    }
+                }
             }
 
             Loader {
@@ -60,7 +113,9 @@ ColumnLayout {
                 sourceComponent: ColumnLayout {
                     id: picker
                     readonly property color colour: row.style.colour
-                    function put(next) { backend.highlighters.setColour(row.style.id, next, editor.scope) }
+                    function put(next) {
+                        backend.highlighters.setColour(row.style.id, next, editor.scope);
+                    }
                     spacing: 6
                     Flow {
                         Layout.fillWidth: true
@@ -70,11 +125,17 @@ ColumnLayout {
                             delegate: Rectangle {
                                 id: preset
                                 required property string modelData
-                                width: 24; height: 24; radius: 12
+                                width: 24
+                                height: 24
+                                radius: 12
                                 color: modelData
                                 border.color: theme.line
-                                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: picker.put(preset.modelData) }
+                                HoverHandler {
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+                                TapHandler {
+                                    onTapped: picker.put(preset.modelData)
+                                }
                             }
                         }
                     }
@@ -91,11 +152,40 @@ ColumnLayout {
                             value: Math.max(0, picker.colour.hsvHue)
                             onMoved: shade.restart()
                             background: Rectangle {
-                                y: hue.height / 2 - 4; width: hue.width; height: 8; radius: 4
+                                y: hue.height / 2 - 4
+                                width: hue.width
+                                height: 8
+                                radius: 4
                                 gradient: Gradient {
                                     orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: "#ff6060" } GradientStop { position: 0.17; color: "#ffff60" } GradientStop { position: 0.33; color: "#60ff60" }
-                                    GradientStop { position: 0.5; color: "#60ffff" } GradientStop { position: 0.67; color: "#6060ff" } GradientStop { position: 0.83; color: "#ff60ff" } GradientStop { position: 1; color: "#ff6060" }
+                                    GradientStop {
+                                        position: 0
+                                        color: "#ff6060"
+                                    }
+                                    GradientStop {
+                                        position: 0.17
+                                        color: "#ffff60"
+                                    }
+                                    GradientStop {
+                                        position: 0.33
+                                        color: "#60ff60"
+                                    }
+                                    GradientStop {
+                                        position: 0.5
+                                        color: "#60ffff"
+                                    }
+                                    GradientStop {
+                                        position: 0.67
+                                        color: "#6060ff"
+                                    }
+                                    GradientStop {
+                                        position: 0.83
+                                        color: "#ff60ff"
+                                    }
+                                    GradientStop {
+                                        position: 1
+                                        color: "#ff6060"
+                                    }
                                 }
                             }
                         }
@@ -109,16 +199,35 @@ ColumnLayout {
                             value: picker.colour.hsvSaturation
                             onMoved: shade.restart()
                             background: Rectangle {
-                                y: strength.height / 2 - 4; width: strength.width; height: 8; radius: 4
-                                gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#ffffff" } GradientStop { position: 1; color: Qt.hsva(hue.value, 1, 1, 1) } }
+                                y: strength.height / 2 - 4
+                                width: strength.width
+                                height: 8
+                                radius: 4
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop {
+                                        position: 0
+                                        color: "#ffffff"
+                                    }
+                                    GradientStop {
+                                        position: 1
+                                        color: Qt.hsva(hue.value, 1, 1, 1)
+                                    }
+                                }
                             }
                         }
-                        Timer { id: shade; interval: 60; onTriggered: picker.put(Qt.hsva(hue.value, strength.value, Math.max(0.75, picker.colour.hsvValue), 1)) }
+                        Timer {
+                            id: shade
+                            interval: 60
+                            onTriggered: picker.put(Qt.hsva(hue.value, strength.value, Math.max(0.75, picker.colour.hsvValue), 1))
+                        }
                         Field {
                             Layout.preferredWidth: 88
                             hint: qsTr("Colour code")
                             text: String(picker.colour).toUpperCase()
-                            validator: RegularExpressionValidator { regularExpression: /#[0-9A-Fa-f]{6}/ }
+                            validator: RegularExpressionValidator {
+                                regularExpression: /#[0-9A-Fa-f]{6}/
+                            }
                             onAccepted: picker.put(text)
                         }
                     }

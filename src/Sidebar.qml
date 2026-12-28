@@ -25,10 +25,9 @@ Rectangle {
         implicitHeight: 30
         focusPolicy: Qt.NoFocus
         Accessible.name: text
-        background: Rectangle {
-            radius: Math.min(4, theme.radius)
-            color: entry.current ? theme.accent : theme.foreground
-            opacity: entry.current ? 0.18 : entry.hovered ? 0.07 : 0
+        background: RowBack {
+            current: entry.current
+            hovered: entry.hovered
         }
         contentItem: RowLayout {
             spacing: 6
@@ -42,8 +41,8 @@ Rectangle {
                     name: "chevron"
                     width: 12
                     height: 12
-                    rotation: entry.open ? 90 : Qt.application.layoutDirection === Qt.RightToLeft ? 180 : 0
-                    opacity: 0.6
+                    rotation: entry.open ? 90 : win.rightToLeft ? 180 : 0
+                    opacity: Look.muted
                 }
                 Glyph {
                     anchors.centerIn: parent
@@ -54,13 +53,16 @@ Rectangle {
                     color: entry.current ? theme.accent : theme.foreground
                     opacity: entry.current ? 1 : 0.7
                 }
-                TapHandler { enabled: entry.folds; onTapped: entry.fold() }
+                TapHandler {
+                    enabled: entry.folds
+                    onTapped: entry.fold()
+                }
             }
             Label {
                 Layout.fillWidth: true
                 text: entry.text
                 elide: Text.ElideRight
-                font.pixelSize: 13
+                font.pixelSize: Look.body
                 opacity: entry.lost ? 0.5 : 1
             }
             Glyph {
@@ -74,16 +76,16 @@ Rectangle {
                 Layout.rightMargin: 6
                 text: entry.tally.toLocaleString(Qt.locale(), 'f', 0)
                 visible: entry.tally > 0
-                font.pixelSize: 11
-                opacity: 0.55
+                font.pixelSize: Look.small
+                opacity: Look.muted
             }
         }
     }
 
     component Heading: Label {
-        font.pixelSize: 11
+        font.pixelSize: Look.small
         font.bold: true
-        opacity: 0.55
+        opacity: Look.muted
         elide: Text.ElideRight
     }
 
@@ -94,10 +96,26 @@ Rectangle {
 
         Repeater {
             model: [
-                { id: "all", text: qsTr("All papers"), glyph: "book" },
-                { id: "reading", text: qsTr("Reading now"), glyph: "bookmark" },
-                { id: "recent", text: qsTr("Recently added"), glyph: "clock" },
-                { id: "problems", text: qsTr("Can't be read"), glyph: "alert" }
+                {
+                    id: "all",
+                    text: qsTr("All papers"),
+                    glyph: "book"
+                },
+                {
+                    id: "reading",
+                    text: qsTr("Reading now"),
+                    glyph: "bookmark"
+                },
+                {
+                    id: "recent",
+                    text: qsTr("Recently added"),
+                    glyph: "clock"
+                },
+                {
+                    id: "problems",
+                    text: qsTr("Can't be read"),
+                    glyph: "alert"
+                }
             ]
             delegate: Entry {
                 required property var modelData
@@ -106,16 +124,30 @@ Rectangle {
                 text: modelData.text
                 glyph: modelData.glyph
                 tally: sidebar.shelf.counts[modelData.id] || 0
-                current: backend.currentIndex < 0 && sidebar.shelf.view === modelData.id && sidebar.shelf.folder === ""
-                onClicked: { sidebar.shelf.view = modelData.id; sidebar.chosen() }
+                current: backend.tabs.currentIndex < 0 && sidebar.shelf.view === modelData.id && sidebar.shelf.folder === ""
+                onClicked: {
+                    sidebar.shelf.view = modelData.id;
+                    sidebar.chosen();
+                }
             }
         }
 
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 10
-            Heading { Layout.fillWidth: true; Layout.leftMargin: 8; text: qsTr("Folders") }
-            IconBtn { glyph: "plus"; size: 14; implicitWidth: 26; implicitHeight: 26; tip: qsTr("Add a folder"); onClicked: backend.pickFolder() }
+            Heading {
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                text: qsTr("Folders")
+            }
+            IconBtn {
+                glyph: "plus"
+                size: 14
+                implicitWidth: 26
+                implicitHeight: 26
+                tip: qsTr("Add a folder")
+                onClicked: backend.pickFolder()
+            }
         }
 
         ListView {
@@ -138,20 +170,32 @@ Rectangle {
                 folds: modelData.children
                 open: modelData.open
                 lost: modelData.missing
-                current: backend.currentIndex < 0 && sidebar.shelf.folder === modelData.path
-                onClicked: { sidebar.shelf.folder = modelData.path; sidebar.chosen() }
+                current: backend.tabs.currentIndex < 0 && sidebar.shelf.folder === modelData.path
+                onClicked: {
+                    sidebar.shelf.folder = modelData.path;
+                    sidebar.chosen();
+                }
                 onFold: sidebar.shelf.toggleFolder(modelData.path)
                 ToolTip.visible: hovered
                 ToolTip.delay: 700
                 ToolTip.text: modelData.missing ? qsTr("%1 can't be reached. Its papers are kept until it is back.").arg(backend.shortPath(modelData.path)) : backend.shortPath(modelData.path)
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: folderMenu.showFor(folder.modelData) }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: folderMenu.showFor(folder.modelData)
+                }
             }
 
             Menu {
                 id: folderMenu
                 property var folder: null
-                function showFor(entry) { folder = entry; popup() }
-                MenuItem { text: qsTr("Show in the file manager"); onTriggered: backend.showInFiles(folderMenu.folder.path) }
+                function showFor(entry) {
+                    folder = entry;
+                    popup();
+                }
+                MenuItem {
+                    text: qsTr("Show in the file manager")
+                    onTriggered: backend.showInFiles(folderMenu.folder.path)
+                }
                 MenuItem {
                     text: qsTr("Remove from the library")
                     enabled: folderMenu.folder !== null && folderMenu.folder.root
@@ -160,7 +204,13 @@ Rectangle {
             }
         }
 
-        Heading { Layout.fillWidth: true; Layout.leftMargin: 8; Layout.topMargin: 6; visible: tagCloud.visible; text: qsTr("Tags") }
+        Heading {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.topMargin: 6
+            visible: tagCloud.visible
+            text: qsTr("Tags")
+        }
         Flickable {
             id: tagCloud
             objectName: "tagCloud"
@@ -185,20 +235,35 @@ Rectangle {
                         tally: modelData.count
                         widest: cloud.width
                         chosen: sidebar.shelf.query === "tag:\"" + name + "\""
-                        onClicked: { sidebar.tagChosen(name); sidebar.chosen() }
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { tagMenu.tag = tag.modelData; tagMenu.popup() } }
+                        onClicked: {
+                            sidebar.tagChosen(name);
+                            sidebar.chosen();
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: {
+                                tagMenu.tag = tag.modelData;
+                                tagMenu.popup();
+                            }
+                        }
                     }
                 }
             }
             Menu {
                 id: tagMenu
-                property var tag: ({ name: "", count: 0 })
-                MenuItem { text: qsTr("Rename"); onTriggered: renaming.edit(tagMenu.tag.name) }
+                property var tag: ({
+                        name: "",
+                        count: 0
+                    })
+                MenuItem {
+                    text: qsTr("Rename")
+                    onTriggered: renaming.edit(tagMenu.tag.name)
+                }
                 MenuItem {
                     text: qsTr("Delete")
                     onTriggered: {
-                        const name = tagMenu.tag.name
-                        win.confirm(qsTr("Delete the tag “%1”? %Ln papers lose it. The papers stay.", "", tagMenu.tag.count).arg(name), qsTr("Delete"), () => backend.deleteTag(name))
+                        const name = tagMenu.tag.name;
+                        win.confirm(qsTr("Delete the tag “%1”? %Ln papers lose it. The papers stay.", "", tagMenu.tag.count).arg(name), qsTr("Delete"), () => backend.deleteTag(name));
                     }
                 }
             }
@@ -207,13 +272,26 @@ Rectangle {
             id: renaming
             objectName: "renameTag"
             property string from: ""
-            function edit(name) { from = name; text = name; forceActiveFocus(); selectAll() }
+            function edit(name) {
+                from = name;
+                text = name;
+                forceActiveFocus();
+                selectAll();
+            }
             Layout.fillWidth: true
             visible: from !== ""
             hint: qsTr("New name for the tag")
-            onAccepted: { backend.renameTag(from, text); from = ""; sidebar.chosen() }
-            onActiveFocusChanged: if (!activeFocus) from = ""
-            Keys.onEscapePressed: { from = ""; sidebar.chosen() }
+            onAccepted: {
+                backend.renameTag(from, text);
+                from = "";
+                sidebar.chosen();
+            }
+            onActiveFocusChanged: if (!activeFocus)
+                from = ""
+            Keys.onEscapePressed: {
+                from = "";
+                sidebar.chosen();
+            }
         }
 
         ColumnLayout {
@@ -223,11 +301,10 @@ Rectangle {
             spacing: 4
             Label {
                 Layout.fillWidth: true
-                font.pixelSize: 11
-                opacity: 0.7
+                font.pixelSize: Look.small
+                opacity: Look.soft
                 elide: Text.ElideRight
-                text: backend.stage === "scan" ? qsTr("Reading the folders") : backend.stage === "read" ? qsTr("Reading papers: %1 of %2").arg(backend.stageDone).arg(backend.stageTotal)
-                    : qsTr("Reading text for search: %1 of %2").arg(backend.stageDone).arg(backend.stageTotal)
+                text: backend.stage === "scan" ? qsTr("Reading the folders") : backend.stage === "read" ? qsTr("Reading papers: %1 of %2").arg(backend.stageDone).arg(backend.stageTotal) : qsTr("Reading text for search: %1 of %2").arg(backend.stageDone).arg(backend.stageTotal)
             }
             Rectangle {
                 Layout.fillWidth: true

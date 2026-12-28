@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 
 #include <cerrno>
 #include <cstdio>
@@ -39,7 +40,7 @@ QString place(const QString &from, const QString &to) {
     return ::rename(source.constData(), target.constData()) == 0 ? QString() : qt_error_string();
 }
 
-}
+} // namespace
 
 namespace Files {
 
@@ -51,8 +52,8 @@ QMutex &changing() {
 bool same(const QString &a, const QString &b) {
     struct stat one;
     struct stat other;
-    return a.toCaseFolded() == b.toCaseFolded() && ::lstat(QFile::encodeName(a).constData(), &one) == 0
-        && ::lstat(QFile::encodeName(b).constData(), &other) == 0 && one.st_ino == other.st_ino && one.st_dev == other.st_dev;
+    return a.toCaseFolded() == b.toCaseFolded() && ::lstat(QFile::encodeName(a).constData(), &one) == 0 &&
+           ::lstat(QFile::encodeName(b).constData(), &other) == 0 && one.st_ino == other.st_ino && one.st_dev == other.st_dev;
 }
 
 bool free(const QString &from, const QString &to) {
@@ -86,4 +87,17 @@ QString trash(const QString &path) {
     return {};
 }
 
+qint64 modified(const struct stat &info) { return qint64(info.st_mtim.tv_sec) * 1'000'000'000 + info.st_mtim.tv_nsec; }
+
+QString canonical(const QString &path) {
+    const QString real = QFileInfo(path).canonicalFilePath();
+    return real.isEmpty() ? QFileInfo(path).absoluteFilePath() : real;
 }
+
+QString write(const QString &path, const QByteArray &bytes) {
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit() ? QString() : file.errorString();
+}
+
+} // namespace Files

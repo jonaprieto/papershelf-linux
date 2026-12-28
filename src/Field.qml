@@ -11,7 +11,7 @@ TextField {
     bottomPadding: 0
     leftPadding: 10
     rightPadding: 10
-    font.pixelSize: 13
+    font.pixelSize: Look.body
     verticalAlignment: TextInput.AlignVCenter
     selectByMouse: true
     Accessible.name: hint
@@ -29,7 +29,7 @@ TextField {
         visible: field.text === "" && field.preeditText === ""
         text: field.hint
         font: field.font
-        opacity: 0.5
+        opacity: Look.faint
         elide: Text.ElideRight
     }
 }

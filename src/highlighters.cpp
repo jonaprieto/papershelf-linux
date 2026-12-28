@@ -10,9 +10,7 @@
 
 namespace {
 
-QVariantMap toMap(const HighlightStyle &style) {
-    return {{"id", style.id}, {"colour", style.colour}, {"meaning", style.meaning}};
-}
+QVariantMap toMap(const HighlightStyle &style) { return {{"id", style.id}, {"colour", style.colour}, {"meaning", style.meaning}}; }
 
 void putColour(QJsonObject &object, const QColor &colour) {
     object["red"] = colour.redF();
@@ -32,7 +30,7 @@ QColor overlaid(const QColor &base, const QJsonObject &values) {
                             float(values["blue"].toDouble(base.blueF())));
 }
 
-}
+} // namespace
 
 QList<HighlightStyle> Highlighters::defaults() {
     auto id = [](int n) { return QStringLiteral("00000000-0000-0000-0000-00000000000%1").arg(n); };
@@ -83,13 +81,13 @@ void Highlighters::read() {
         return;
     }
     QList<HighlightStyle> styles;
-    for (const QJsonValue &value : document["styles"].toArray()) {
+    for (const QJsonValue value : document["styles"].toArray()) {
         const QJsonObject style = value.toObject();
         if (!style["id"].toString().isEmpty())
             styles.append({style["id"].toString(), overlaid(Qt::black, style), style["meaning"].toString()});
     }
     if (!styles.isEmpty())
-        m_styles = styles;
+        m_styles = std::move(styles);
     m_overrides = document["overrides"].toObject();
 }
 

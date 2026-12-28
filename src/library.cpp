@@ -49,8 +49,7 @@ CREATE TABLE dismissed_duplicates (group_id TEXT PRIMARY KEY, dismissed_at TEXT 
     R"sql(
 CREATE TABLE bibtex_entries (document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
   entry TEXT NOT NULL, origin TEXT NOT NULL, updated_at TEXT NOT NULL);
-)sql",
-    "ALTER TABLE project_members ADD COLUMN section TEXT;",
+)sql", "ALTER TABLE project_members ADD COLUMN section TEXT;",
     R"sql(
 CREATE TABLE reading_positions (document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
   page INTEGER NOT NULL, page_count INTEGER, updated_at TEXT NOT NULL);
@@ -58,8 +57,7 @@ CREATE TABLE reading_positions (document_id TEXT PRIMARY KEY REFERENCES document
     R"sql(
 CREATE INDEX IF NOT EXISTS document_tags_by_tag ON document_tags(tag_id);
 CREATE INDEX IF NOT EXISTS project_members_by_document ON project_members(document_id);
-)sql",
-    "ALTER TABLE extracted_text ADD COLUMN format TEXT;",
+)sql", "ALTER TABLE extracted_text ADD COLUMN format TEXT;",
     R"sql(
 CREATE TABLE bookmarks (id INTEGER PRIMARY KEY, document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   page INTEGER NOT NULL, label TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -77,13 +75,11 @@ CREATE TABLE IF NOT EXISTS file_moves (id INTEGER PRIMARY KEY, batch INTEGER NOT
 
 QString now() { return QDateTime::currentDateTimeUtc().toString("yyyy-MM-ddTHH:mm:ss.zzzZ"); }
 
-qint64 seconds(const QString &stamp) {
-    return stamp.isEmpty() ? 0 : QDateTime::fromString(stamp, Qt::ISODateWithMs).toSecsSinceEpoch();
-}
+qint64 seconds(const QString &stamp) { return stamp.isEmpty() ? 0 : QDateTime::fromString(stamp, Qt::ISODateWithMs).toSecsSinceEpoch(); }
 
 constexpr qsizetype longestText = 2'000'000;
 
-}
+} // namespace
 
 QString Paper::fileName() const { return path.section('/', -1); }
 QString Paper::folder() const { return path.section('/', 0, -2); }
@@ -129,8 +125,7 @@ struct Library::Statement {
     }
 
     QString text(int column) const {
-        return QString::fromUtf8(reinterpret_cast<const char *>(sqlite3_column_text(handle, column)),
-                                 sqlite3_column_bytes(handle, column));
+        return QString::fromUtf8(reinterpret_cast<const char *>(sqlite3_column_text(handle, column)), sqlite3_column_bytes(handle, column));
     }
     qint64 number(int column) const { return sqlite3_column_int64(handle, column); }
 
@@ -141,8 +136,8 @@ struct Library::Statement {
 
 Library::Library(const QString &path) {
     QDir().mkpath(QFileInfo(path).absolutePath());
-    if (sqlite3_open_v2(path.toUtf8().constData(), &m_db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX,
-                        nullptr) != SQLITE_OK) {
+    if (sqlite3_open_v2(path.toUtf8().constData(), &m_db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, nullptr) !=
+        SQLITE_OK) {
         m_error = m_db ? QString::fromUtf8(sqlite3_errmsg(m_db)) : QStringLiteral("out of memory");
         sqlite3_close(m_db);
         m_db = nullptr;
@@ -152,8 +147,7 @@ Library::Library(const QString &path) {
     QLockFile turn(path + ".lock");
     if (Statement mode(*this, "PRAGMA journal_mode"); !mode.next() || mode.text(0) != "wal")
         turn.lock();
-    if (!execute("PRAGMA journal_mode=WAL") || !execute("PRAGMA foreign_keys=ON") || !execute("PRAGMA synchronous=NORMAL")
-        || !migrate()) {
+    if (!execute("PRAGMA journal_mode=WAL") || !execute("PRAGMA foreign_keys=ON") || !execute("PRAGMA synchronous=NORMAL") || !migrate()) {
         sqlite3_close(m_db);
         m_db = nullptr;
     }
@@ -255,16 +249,30 @@ QString Library::ensureDocument(const Paper &paper) {
         id = documentAt(paper.path);
         if (id.isEmpty()) {
             id = QUuid::createUuid().toString(QUuid::WithoutBraces).toUpper();
-            if (!Statement(*this, "INSERT INTO documents(id, first_seen_at, last_seen_at) VALUES(?, ?, ?)").bind(id).bind(stamp).bind(stamp).run()
-                || !Statement(*this, "INSERT INTO locations(path, document_id, first_seen_at, last_seen_at) VALUES(?, ?, ?, ?)")
-                        .bind(paper.path).bind(id).bind(stamp).bind(stamp).run())
+            if (!Statement(*this, "INSERT INTO documents(id, first_seen_at, last_seen_at) VALUES(?, ?, ?)")
+                     .bind(id)
+                     .bind(stamp)
+                     .bind(stamp)
+                     .run() ||
+                !Statement(*this, "INSERT INTO locations(path, document_id, first_seen_at, last_seen_at) VALUES(?, ?, ?, ?)")
+                     .bind(paper.path)
+                     .bind(id)
+                     .bind(stamp)
+                     .bind(stamp)
+                     .run())
                 return false;
         }
         return Statement(*this, R"sql(UPDATE documents SET last_seen_at = ?, byte_count = ?, page_count = ?,
 title = CASE WHEN json_extract(document_info, '$.edited') THEN title ELSE coalesce(?, title) END,
 author = CASE WHEN json_extract(document_info, '$.edited') THEN author ELSE coalesce(?, author) END WHERE id = ?)sql")
-                   .bind(stamp).bind(paper.bytes).bind(paper.pages).bindOrNull(paper.title).bindOrNull(paper.author).bind(id).run()
-            && Statement(*this, "UPDATE locations SET last_seen_at = ? WHERE path = ?").bind(stamp).bind(paper.path).run();
+                   .bind(stamp)
+                   .bind(paper.bytes)
+                   .bind(paper.pages)
+                   .bindOrNull(paper.title)
+                   .bindOrNull(paper.author)
+                   .bind(id)
+                   .run() &&
+               Statement(*this, "UPDATE locations SET last_seen_at = ? WHERE path = ?").bind(stamp).bind(paper.path).run();
     });
     return good ? id : QString();
 }
@@ -285,7 +293,11 @@ bool Library::saveDetails(const QString &path, const QString &title, const QStri
     return Statement(*this, R"sql(UPDATE documents SET title = ?, author = ?,
 document_info = json_set(document_info, '$.edited', json('true'), '$.year', nullif(?, 0))
 WHERE id = (SELECT document_id FROM locations WHERE path = ?))sql")
-        .bindOrNull(title).bindOrNull(author).bind(year).bind(path).run();
+        .bindOrNull(title)
+        .bindOrNull(author)
+        .bind(year)
+        .bind(path)
+        .run();
 }
 
 bool Library::saveFacts(const Paper &paper) {
@@ -294,22 +306,28 @@ INSERT INTO file_facts(path, root, byte_count, modified_ns, inode, page_count, y
 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET root = excluded.root,
 byte_count = excluded.byte_count, modified_ns = excluded.modified_ns, inode = excluded.inode,
 page_count = excluded.page_count, year = excluded.year, locked = excluded.locked, unreadable = excluded.unreadable)sql")
-        .bind(paper.path).bind(paper.root).bind(paper.bytes).bind(paper.modified).bind(qint64(paper.inode))
-        .bind(paper.pages).bind(paper.year).bind(int(paper.locked)).bind(int(paper.unreadable)).run();
+        .bind(paper.path)
+        .bind(paper.root)
+        .bind(paper.bytes)
+        .bind(paper.modified)
+        .bind(qint64(paper.inode))
+        .bind(paper.pages)
+        .bind(paper.year)
+        .bind(int(paper.locked))
+        .bind(int(paper.unreadable))
+        .run();
 }
 
-bool Library::forgetFile(const QString &path) {
-    return Statement(*this, "DELETE FROM file_facts WHERE path = ?").bind(path).run();
-}
+bool Library::forgetFile(const QString &path) { return Statement(*this, "DELETE FROM file_facts WHERE path = ?").bind(path).run(); }
 
 bool Library::moveFile(const QString &from, const QString &to) {
     return transaction([&] {
         if (documentAt(from).isEmpty())
             return !documentAt(to).isEmpty();
-        return Statement(*this, "DELETE FROM locations WHERE path = ?").bind(to).run()
-            && Statement(*this, "UPDATE locations SET path = ?, last_seen_at = ? WHERE path = ?").bind(to).bind(now()).bind(from).run()
-            && Statement(*this, "DELETE FROM file_facts WHERE path = ?").bind(to).run()
-            && Statement(*this, "UPDATE file_facts SET path = ? WHERE path = ?").bind(to).bind(from).run();
+        return Statement(*this, "DELETE FROM locations WHERE path = ?").bind(to).run() &&
+               Statement(*this, "UPDATE locations SET path = ?, last_seen_at = ? WHERE path = ?").bind(to).bind(now()).bind(from).run() &&
+               Statement(*this, "DELETE FROM file_facts WHERE path = ?").bind(to).run() &&
+               Statement(*this, "UPDATE file_facts SET path = ? WHERE path = ?").bind(to).bind(from).run();
     });
 }
 
@@ -332,7 +350,11 @@ QStringList Library::moveFiles(const QList<Move> &moves, QList<Move> *done, bool
                 moved.append(move);
                 if (!documentAt(move.from).isEmpty() && !moveFile(move.from, move.to))
                     return false;
-                if (keepLog && !Statement(*this, "INSERT INTO file_moves(batch, source, target) VALUES(?, ?, ?)").bind(batch).bind(move.from).bind(move.to).run())
+                if (keepLog && !Statement(*this, "INSERT INTO file_moves(batch, source, target) VALUES(?, ?, ?)")
+                                    .bind(batch)
+                                    .bind(move.from)
+                                    .bind(move.to)
+                                    .run())
                     return false;
             }
             return true;
@@ -356,9 +378,7 @@ QList<Move> Library::lastMoves() {
     return out;
 }
 
-bool Library::forgetLastMoves() {
-    return execute("DELETE FROM file_moves WHERE batch = (SELECT max(batch) FROM file_moves)");
-}
+bool Library::forgetLastMoves() { return execute("DELETE FROM file_moves WHERE batch = (SELECT max(batch) FROM file_moves)"); }
 
 QStringList Library::dismissedDuplicates() {
     QStringList out;
@@ -369,7 +389,10 @@ QStringList Library::dismissedDuplicates() {
 }
 
 bool Library::dismissDuplicates(const QString &group) {
-    return Statement(*this, "INSERT OR IGNORE INTO dismissed_duplicates(group_id, dismissed_at) VALUES(?, ?)").bind(group).bind(now()).run();
+    return Statement(*this, "INSERT OR IGNORE INTO dismissed_duplicates(group_id, dismissed_at) VALUES(?, ?)")
+        .bind(group)
+        .bind(now())
+        .run();
 }
 
 bool Library::forgetDismissed() { return execute("DELETE FROM dismissed_duplicates"); }
@@ -380,10 +403,12 @@ bool Library::inherit(const QString &keeper, const QString &spare) {
     if (to.isEmpty() || from.isEmpty() || to == from)
         return true;
     return transaction([&] {
-        for (const char *copy : {"INSERT OR IGNORE INTO document_tags(document_id, tag_id) SELECT ?, tag_id FROM document_tags WHERE document_id = ?",
-                                 "INSERT OR IGNORE INTO bibtex_entries(document_id, entry, origin, updated_at) SELECT ?, entry, origin, updated_at FROM bibtex_entries WHERE document_id = ?",
-                                 "INSERT OR IGNORE INTO bookmarks(document_id, page, label, created_at, updated_at) SELECT ?, page, label, created_at, updated_at FROM bookmarks WHERE document_id = ?",
-                                 "INSERT OR IGNORE INTO reading_positions(document_id, page, page_count, updated_at) SELECT ?, page, page_count, updated_at FROM reading_positions WHERE document_id = ?"})
+        for (
+            const char *copy :
+            {"INSERT OR IGNORE INTO document_tags(document_id, tag_id) SELECT ?, tag_id FROM document_tags WHERE document_id = ?",
+             "INSERT OR IGNORE INTO bibtex_entries(document_id, entry, origin, updated_at) SELECT ?, entry, origin, updated_at FROM bibtex_entries WHERE document_id = ?",
+             "INSERT OR IGNORE INTO bookmarks(document_id, page, label, created_at, updated_at) SELECT ?, page, label, created_at, updated_at FROM bookmarks WHERE document_id = ?",
+             "INSERT OR IGNORE INTO reading_positions(document_id, page, page_count, updated_at) SELECT ?, page, page_count, updated_at FROM reading_positions WHERE document_id = ?"})
             if (!Statement(*this, copy).bind(to).bind(from).run())
                 return false;
         return true;
@@ -396,8 +421,11 @@ bool Library::saveText(const QString &documentId, const QString &markdown) {
 INSERT INTO extracted_text(document_id, markdown, extracted_at, format) VALUES(?, ?, ?, ?)
 ON CONFLICT(document_id) DO UPDATE SET markdown = excluded.markdown, extracted_at = excluded.extracted_at,
 format = excluded.format)sql")
-        .bind(documentId).bind(clipped ? markdown.left(longestText) : markdown).bind(now())
-        .bind(clipped ? QStringLiteral("markdown-v1-clipped") : QStringLiteral("markdown-v1")).run();
+        .bind(documentId)
+        .bind(clipped ? markdown.left(longestText) : markdown)
+        .bind(now())
+        .bind(clipped ? QStringLiteral("markdown-v1-clipped") : QStringLiteral("markdown-v1"))
+        .run();
 }
 
 QString Library::textOf(const QString &path, qsizetype limit) {
@@ -512,17 +540,26 @@ int Library::readingPage(const QString &path) {
     return find.next() ? int(find.number(0)) : 0;
 }
 
-bool Library::saveReadingPage(const QString &path, int page, int pageCount) {
+QString Library::documentFor(const QString &path) {
+    QString known = documentAt(path);
+    if (!known.isEmpty())
+        return known;
     Paper paper;
     paper.path = path;
+    return ensureDocument(paper);
+}
+
+bool Library::saveReadingPage(const QString &path, int page, int pageCount) {
     return transaction([&] {
-        QString id = documentAt(path);
-        if (id.isEmpty())
-            id = ensureDocument(paper);
-        return !id.isEmpty()
-            && Statement(*this, R"sql(INSERT INTO reading_positions(document_id, page, page_count, updated_at) VALUES(?, ?, ?, ?)
+        const QString id = documentFor(path);
+        return !id.isEmpty() &&
+               Statement(*this, R"sql(INSERT INTO reading_positions(document_id, page, page_count, updated_at) VALUES(?, ?, ?, ?)
 ON CONFLICT(document_id) DO UPDATE SET page = excluded.page, page_count = excluded.page_count, updated_at = excluded.updated_at)sql")
-                   .bind(id).bind(page).bind(pageCount).bind(now()).run();
+                   .bind(id)
+                   .bind(page)
+                   .bind(pageCount)
+                   .bind(now())
+                   .run();
     });
 }
 
@@ -537,16 +574,17 @@ WHERE l.path = ? ORDER BY b.page, b.created_at)sql");
 }
 
 bool Library::addBookmark(const QString &path, int page, const QString &label) {
-    Paper paper;
-    paper.path = path;
     const QString stamp = now();
     return transaction([&] {
-        QString id = documentAt(path);
-        if (id.isEmpty())
-            id = ensureDocument(paper);
-        return !id.isEmpty()
-            && Statement(*this, "INSERT OR IGNORE INTO bookmarks(document_id, page, label, created_at, updated_at) VALUES(?, ?, ?, ?, ?)")
-                   .bind(id).bind(page).bind(label).bind(stamp).bind(stamp).run();
+        const QString id = documentFor(path);
+        return !id.isEmpty() &&
+               Statement(*this, "INSERT OR IGNORE INTO bookmarks(document_id, page, label, created_at, updated_at) VALUES(?, ?, ?, ?, ?)")
+                   .bind(id)
+                   .bind(page)
+                   .bind(label)
+                   .bind(stamp)
+                   .bind(stamp)
+                   .run();
     });
 }
 
@@ -554,13 +592,9 @@ bool Library::renameBookmark(qint64 id, const QString &label) {
     return Statement(*this, "UPDATE bookmarks SET label = ?, updated_at = ? WHERE id = ?").bind(label).bind(now()).bind(id).run();
 }
 
-bool Library::removeBookmark(qint64 id) {
-    return Statement(*this, "DELETE FROM bookmarks WHERE id = ?").bind(id).run();
-}
+bool Library::removeBookmark(qint64 id) { return Statement(*this, "DELETE FROM bookmarks WHERE id = ?").bind(id).run(); }
 
-QString Library::cleanTag(const QString &name) {
-    return QString(name).remove('"').simplified();
-}
+QString Library::cleanTag(const QString &name) { return QString(name).remove('"').simplified(); }
 
 qint64 Library::tagId(const QString &name) {
     Statement find(*this, "SELECT id FROM tags WHERE name = ?");
@@ -586,19 +620,17 @@ JOIN locations l ON l.document_id = d.document_id ORDER BY t.name)sql");
 }
 
 bool Library::changeTags(const QString &path, const QStringList &add, const QStringList &remove) {
-    Paper paper;
-    paper.path = path;
     return transaction([&] {
-        QString id = documentAt(path);
-        if (id.isEmpty())
-            id = ensureDocument(paper);
+        const QString id = documentFor(path);
         if (id.isEmpty())
             return false;
         for (const QString &wanted : add) {
             const QString name = cleanTag(wanted);
-            if (!name.isEmpty()
-                && (!Statement(*this, "INSERT OR IGNORE INTO tags(name) VALUES(?)").bind(name).run()
-                    || !Statement(*this, "INSERT OR IGNORE INTO document_tags(document_id, tag_id) VALUES(?, ?)").bind(id).bind(tagId(name)).run()))
+            if (!name.isEmpty() && (!Statement(*this, "INSERT OR IGNORE INTO tags(name) VALUES(?)").bind(name).run() ||
+                                    !Statement(*this, "INSERT OR IGNORE INTO document_tags(document_id, tag_id) VALUES(?, ?)")
+                                         .bind(id)
+                                         .bind(tagId(name))
+                                         .run()))
                 return false;
         }
         for (const QString &name : remove)
@@ -617,18 +649,21 @@ bool Library::renameTag(const QString &from, const QString &to) {
             return false;
         if (!taken || taken == old)
             return Statement(*this, "UPDATE tags SET name = ? WHERE id = ?").bind(name).bind(old).run();
-        return Statement(*this, "INSERT OR IGNORE INTO document_tags(document_id, tag_id) SELECT document_id, ? FROM document_tags WHERE tag_id = ?")
-                   .bind(taken).bind(old).run()
-            && Statement(*this, "DELETE FROM tags WHERE id = ?").bind(old).run();
+        return Statement(
+                   *this,
+                   "INSERT OR IGNORE INTO document_tags(document_id, tag_id) SELECT document_id, ? FROM document_tags WHERE tag_id = ?")
+                   .bind(taken)
+                   .bind(old)
+                   .run() &&
+               Statement(*this, "DELETE FROM tags WHERE id = ?").bind(old).run();
     });
 }
 
-bool Library::deleteTag(const QString &name) {
-    return Statement(*this, "DELETE FROM tags WHERE id = ?").bind(tagId(name)).run();
-}
+bool Library::deleteTag(const QString &name) { return Statement(*this, "DELETE FROM tags WHERE id = ?").bind(tagId(name)).run(); }
 
 KeptEntry Library::bibtex(const QString &path) {
-    Statement find(*this, R"sql(SELECT b.entry, b.origin, b.updated_at FROM bibtex_entries b JOIN locations l ON l.document_id = b.document_id
+    Statement find(*this,
+                   R"sql(SELECT b.entry, b.origin, b.updated_at FROM bibtex_entries b JOIN locations l ON l.document_id = b.document_id
 WHERE l.path = ?)sql");
     find.bind(path);
     return find.next() ? KeptEntry{find.text(0), find.text(1), QDateTime::fromString(find.text(2), Qt::ISODateWithMs)} : KeptEntry();
@@ -636,26 +671,28 @@ WHERE l.path = ?)sql");
 
 QHash<QString, KeptEntry> Library::allBibtex() {
     QHash<QString, KeptEntry> out;
-    Statement rows(*this, "SELECT l.path, b.entry, b.origin, b.updated_at FROM bibtex_entries b JOIN locations l ON l.document_id = b.document_id");
+    Statement rows(
+        *this, "SELECT l.path, b.entry, b.origin, b.updated_at FROM bibtex_entries b JOIN locations l ON l.document_id = b.document_id");
     while (rows.next())
         out.insert(rows.text(0), {rows.text(1), rows.text(2), QDateTime::fromString(rows.text(3), Qt::ISODateWithMs)});
     return out;
 }
 
 bool Library::saveBibtex(const QString &path, const QString &entry, const QString &origin) {
-    Paper paper;
-    paper.path = path;
     return transaction([&] {
-        QString id = documentAt(path);
-        if (id.isEmpty())
-            id = ensureDocument(paper);
-        return !id.isEmpty()
-            && Statement(*this, R"sql(INSERT INTO bibtex_entries(document_id, entry, origin, updated_at) VALUES(?, ?, ?, ?)
+        const QString id = documentFor(path);
+        return !id.isEmpty() && Statement(*this, R"sql(INSERT INTO bibtex_entries(document_id, entry, origin, updated_at) VALUES(?, ?, ?, ?)
 ON CONFLICT(document_id) DO UPDATE SET entry = excluded.entry, origin = excluded.origin, updated_at = excluded.updated_at)sql")
-                   .bind(id).bind(entry).bind(origin).bind(now()).run();
+                                    .bind(id)
+                                    .bind(entry)
+                                    .bind(origin)
+                                    .bind(now())
+                                    .run();
     });
 }
 
 bool Library::forgetBibtex(const QString &path) {
-    return Statement(*this, "DELETE FROM bibtex_entries WHERE document_id = (SELECT document_id FROM locations WHERE path = ?)").bind(path).run();
+    return Statement(*this, "DELETE FROM bibtex_entries WHERE document_id = (SELECT document_id FROM locations WHERE path = ?)")
+        .bind(path)
+        .run();
 }

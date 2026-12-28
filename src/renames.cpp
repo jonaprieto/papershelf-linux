@@ -20,7 +20,8 @@ Renames::Renames(Library &library, Settings &settings, Shelf &shelf, QObject *pa
 }
 
 QHash<int, QByteArray> Renames::roleNames() const {
-    return {{Path, "path"}, {Folder, "folder"}, {Was, "was"}, {Name, "name"}, {Chosen, "chosen"}, {Missing, "missing"}, {Guessed, "guessed"}, {Problem, "problem"}};
+    return {{Path, "path"},     {Folder, "folder"},   {Was, "was"},         {Name, "name"},
+            {Chosen, "chosen"}, {Missing, "missing"}, {Guessed, "guessed"}, {Problem, "problem"}};
 }
 
 QVariant Renames::data(const QModelIndex &index, int role) const {
@@ -28,15 +29,24 @@ QVariant Renames::data(const QModelIndex &index, int role) const {
         return {};
     const NewName &row = m_rows[index.row()];
     switch (role) {
-    case Path: return row.path;
-    case Folder: return row.path.section('/', 0, -2);
-    case Was: return row.path.section('/', -1);
-    case Name: return row.to.section('/', -1);
-    case Chosen: return !m_left.contains(row.path);
-    case Missing: return row.missing;
-    case Guessed: return row.guessedYear;
-    case Problem: return row.problem;
-    default: return {};
+    case Path:
+        return row.path;
+    case Folder:
+        return row.path.section('/', 0, -2);
+    case Was:
+        return row.path.section('/', -1);
+    case Name:
+        return row.to.section('/', -1);
+    case Chosen:
+        return !m_left.contains(row.path);
+    case Missing:
+        return row.missing;
+    case Guessed:
+        return row.guessedYear;
+    case Problem:
+        return row.problem;
+    default:
+        return {};
     }
 }
 
@@ -73,7 +83,8 @@ void Renames::clear() {
 QVariantList Renames::sample(int most) const {
     QVariantList out;
     const QHash<QString, KeptEntry> kept = m_library.allBibtex();
-    for (const NewName &row : Naming::plan(m_shelf.shown().first(std::min<qsizetype>(most, m_shelf.count())), kept, NameStyle::from(m_settings), true))
+    for (const NewName &row :
+         Naming::plan(m_shelf.shown().first(std::min<qsizetype>(most, m_shelf.count())), kept, NameStyle::from(m_settings), true))
         out.append(QVariantMap{{"was", row.path.section('/', -1)}, {"name", row.to.section('/', -1)}});
     return out;
 }
@@ -82,7 +93,8 @@ void Renames::plan() {
     m_settle.stop();
     m_planning = true;
     emit changed();
-    QThreadPool::globalInstance()->start([this, papers = m_papers, kept = m_library.allBibtex(), style = NameStyle::from(m_settings), single = m_single, serial = ++m_serial] {
+    QThreadPool::globalInstance()->start([this, papers = m_papers, kept = m_library.allBibtex(), style = NameStyle::from(m_settings),
+                                          single = m_single, serial = ++m_serial] {
         const QList<NewName> rows = Naming::plan(papers, kept, style, single);
         QMetaObject::invokeMethod(this, [this, rows, serial] {
             if (serial != m_serial)

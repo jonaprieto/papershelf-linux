@@ -23,7 +23,7 @@ QString escaped(QString text) {
 
 QString inComment(QString text) { return text.replace("-->", "-- >"); }
 
-}
+} // namespace
 
 Thread Notes::parse(const QString &note) {
     Thread thread;
@@ -137,7 +137,8 @@ bool Notes::writeSidecar(const QString &pdf, const QString &markdown, bool anyMa
     QFile existing(path);
     if (existing.exists()) {
         if (!existing.open(QIODevice::ReadOnly) || !existing.readLine().startsWith(generated.toUtf8())) {
-            *error = QCoreApplication::translate("Notes", "%1 was not written by PaperShelf, so it was left alone.").arg(QFileInfo(path).fileName());
+            *error = QCoreApplication::translate("Notes", "%1 was not written by PaperShelf, so it was left alone.")
+                         .arg(QFileInfo(path).fileName());
             return false;
         }
         existing.close();

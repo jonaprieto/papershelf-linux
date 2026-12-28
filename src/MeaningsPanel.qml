@@ -18,24 +18,44 @@ Panel {
         LayoutMirroring.enabled: panel.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        Label { Layout.fillWidth: true; text: qsTr("What the colours mean here"); font.pixelSize: 17; font.bold: true; wrapMode: Text.Wrap }
+        Label {
+            Layout.fillWidth: true
+            text: qsTr("What the colours mean here")
+            font.pixelSize: Look.title
+            font.bold: true
+            wrapMode: Text.Wrap
+        }
         Choice {
-            model: [{ id: "document", text: qsTr("This paper") }, { id: "folder", text: qsTr("This folder") }, { id: "library", text: qsTr("Every paper") }]
+            model: [
+                {
+                    id: "document",
+                    text: qsTr("This paper")
+                },
+                {
+                    id: "folder",
+                    text: qsTr("This folder")
+                },
+                {
+                    id: "library",
+                    text: qsTr("Every paper")
+                }
+            ]
             value: panel.level
             onPicked: id => panel.level = id
         }
-        Label {
-            Layout.fillWidth: true
+        Hint {
             text: panel.level === "library" ? qsTr("The colours for every paper that doesn't say otherwise.") : panel.level === "folder" ? qsTr("Applies to %1 and the folders inside it.").arg(backend.shortPath(panel.scope.substring(7))) : qsTr("Applies to this paper only. Marks already made keep their colour.")
-            wrapMode: Text.Wrap
-            font.pixelSize: 12
-            opacity: 0.65
         }
         StylesEditor {
             Layout.fillWidth: true
             scope: panel.scope
             scopes: panel.level === "library" ? [""] : panel.level === "folder" ? panel.all.filter(scope => !scope.startsWith("document:")) : panel.all
         }
-        Btn { Layout.alignment: Qt.AlignRight; primary: true; text: qsTr("Done"); onClicked: panel.close() }
+        Btn {
+            Layout.alignment: Qt.AlignRight
+            primary: true
+            text: qsTr("Done")
+            onClicked: panel.close()
+        }
     }
 }

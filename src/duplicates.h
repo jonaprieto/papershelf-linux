@@ -38,9 +38,10 @@ QString digest(const QString &path, const std::atomic<bool> &stop);
 int marks(const QString &path);
 QString nameKey(const QString &fileName, bool numbered = false);
 QString textKey(const QString &markdown);
-QList<Twins> find(const QList<Paper> &papers, const Text &text, const Marks &marks, const QSet<QString> &dismissed, const std::atomic<bool> &stop, const Progress &progress = {});
+QList<Twins> find(const QList<Paper> &papers, const Text &text, const Marks &marks, const QSet<QString> &dismissed,
+                  const std::atomic<bool> &stop, const Progress &progress = {});
 
-}
+} // namespace Copies
 
 class Duplicates : public QAbstractListModel {
     Q_OBJECT

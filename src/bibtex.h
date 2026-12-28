@@ -75,7 +75,7 @@ QString extract(const QString &reply);
 QList<Citation> bibliography(const QList<Paper> &papers, const QHash<QString, KeptEntry> &kept, const BibStyle &style);
 QString document(const QList<Citation> &citations, const BibStyle &style);
 
-}
+} // namespace Bibtex
 
 class BibtexColours : public QSyntaxHighlighter {
     Q_OBJECT

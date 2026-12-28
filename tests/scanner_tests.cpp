@@ -10,16 +10,9 @@
 class ScannerTests : public QObject {
     Q_OBJECT
 
-    static void write(const QString &path, const QByteArray &bytes) {
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(bytes);
-    }
-
     static void pdf(const QString &path, const QString &title = "T", const QString &line = "words") {
         QDir().mkpath(QFileInfo(path).absolutePath());
-        QVERIFY(writeSample(path, {title, "A", {{line}}}));
+        writeSample(path, {title, "A", {{line}}});
     }
 
     static QStringList names(const Walk &walk, const QString &root) {
@@ -31,9 +24,7 @@ class ScannerTests : public QObject {
     }
 
 private slots:
-    void initTestCase() {
-        qRegisterMetaType<QList<Paper>>();
-    }
+    void initTestCase() { qRegisterMetaType<QList<Paper>>(); }
 
     void walksWhatMatters() {
         QTemporaryDir dir;
@@ -54,7 +45,8 @@ private slots:
         const QString root = QDir(dir.path()).canonicalPath();
         QDir(root).mkpath(".git");
         write(root + "/.gitignore", "build/\n*.tmp.pdf\n/top.pdf\ndocs/**/out.pdf\ndraft-?.pdf\n!draft-9.pdf\n");
-        for (const char *name : {"build/a.pdf", "x.tmp.pdf", "top.pdf", "sub/top.pdf", "docs/a/b/out.pdf", "draft-1.pdf", "draft-9.pdf", "keep.pdf"})
+        for (const char *name :
+             {"build/a.pdf", "x.tmp.pdf", "top.pdf", "sub/top.pdf", "docs/a/b/out.pdf", "draft-1.pdf", "draft-9.pdf", "keep.pdf"})
             write(root + '/' + name, "x");
         write(root + "/sub/.gitignore", "local.pdf\n");
         write(root + "/sub/local.pdf", "x");

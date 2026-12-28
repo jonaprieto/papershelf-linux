@@ -19,13 +19,8 @@ class NamingTests : public QObject {
         return paper;
     }
 
-    static QString name(const Paper &paper, const NameStyle &style, const QString &bibtex = {}) { return Naming::propose(paper, bibtex, style).to; }
-
-    static void put(const QString &path, const QByteArray &bytes = "x") {
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(bytes);
+    static QString name(const Paper &paper, const NameStyle &style, const QString &bibtex = {}) {
+        return Naming::propose(paper, bibtex, style).to;
     }
 
     static QByteArray read(const QString &path) {
@@ -69,7 +64,8 @@ private slots:
         QCOMPARE(name(order, {.pattern = "[author:surname]-[year]-[title]"}), "birkhoff-1940-the-theory-of-order-a-primer.pdf");
         QCOMPARE(name(order, {.pattern = "[year]-[title:max14]"}), "1940-the-theory-of.pdf");
         QCOMPARE(name(order, {.pattern = "[title]", .noArticles = true}), "theory-of-order-a-primer.pdf");
-        QCOMPARE(name(order, {.pattern = "[author:initials:upper] [title:titlecase]", .letters = "keep", .separator = "space"}), "ABPVDB The Theory Of Order A Primer.pdf");
+        QCOMPARE(name(order, {.pattern = "[author:initials:upper] [title:titlecase]", .letters = "keep", .separator = "space"}),
+                 "ABPVDB The Theory Of Order A Primer.pdf");
         QCOMPARE(name(order, {.pattern = "[title]", .longest = 12}), "the-theory.pdf");
         const Paper bare = paper("/shelf/x.pdf", "Order");
         const NewName made = Naming::propose(bare, {}, {.pattern = "[author:surname]-[year]-[title]"});
@@ -77,14 +73,16 @@ private slots:
         QCOMPARE(made.missing, (QStringList{"author", "year"}));
         QCOMPARE(name(paper("/shelf/x.pdf", "Ángulos y ñandúes"), {.pattern = "[title]", .noAccents = true}), "angulos-y-nandues.pdf");
         QCOMPARE(name(paper("/shelf/x.pdf", "Größe — 数学 x"), {.pattern = "[title]", .ascii = true}), "gr-e-x.pdf");
-        QCOMPARE(name(paper("/shelf/x.pdf", "Hilbert's 10th (solved)"), {.pattern = "[title]", .noSymbols = true}), "hilberts-10th-solved.pdf");
+        QCOMPARE(name(paper("/shelf/x.pdf", "Hilbert's 10th (solved)"), {.pattern = "[title]", .noSymbols = true}),
+                 "hilberts-10th-solved.pdf");
         QCOMPARE(name(paper("/shelf/x.pdf", "Order"), {.pattern = "\\[draft\\] [titel] [title]"}), "[draft] [titel] order.pdf");
         QCOMPARE(Naming::unknown("\\[draft\\] [titel] [title:big] [title]"), (QStringList{"[titel]", "[title:big]"}));
     }
 
     void aKeptCitationKnowsMoreThanTheFile() {
         const NameStyle style{.pattern = "[author:surname]-[year]-[journal]-[title]"};
-        const QString entry = "@article{g, author={G{\\\"o}del, Kurt and Other, A.}, title={{\\\"U}ber {F}ormal \\& Unentscheidbare}, journal={Monatshefte}, year={1931}}";
+        const QString entry =
+            "@article{g, author={G{\\\"o}del, Kurt and Other, A.}, title={{\\\"U}ber {F}ormal \\& Unentscheidbare}, journal={Monatshefte}, year={1931}}";
         Paper scan = paper("/shelf/x.pdf", "microfilm 7", "scanner", 2004);
         QCOMPARE(name(scan, style, entry), "gödel-1931-monatshefte-über-formal-&-unentscheidbare.pdf");
         scan.edited = true;
@@ -112,7 +110,7 @@ private slots:
         QTemporaryDir dir;
         const QString root = QDir(dir.path()).canonicalPath();
         for (const char *file : {"a.pdf", "b.pdf", "c.pdf", "order.pdf", "order-3-notes.md"})
-            put(root + '/' + file);
+            write(root + '/' + file, "x");
         QList<Paper> papers;
         for (const char *file : {"a.pdf", "b.pdf", "c.pdf", "order.pdf"}) {
             Paper next = paper(root + '/' + file, "Order");
@@ -135,13 +133,13 @@ private slots:
     void aMoveNeverReplacesAnything() {
         QTemporaryDir dir;
         const QString root = dir.path();
-        put(root + "/a.pdf", "A");
-        put(root + "/a-notes.md", "notes of a");
-        put(root + "/b.pdf", "B");
+        write(root + "/a.pdf", "A");
+        write(root + "/a-notes.md", "notes of a");
+        write(root + "/b.pdf", "B");
         QVERIFY(!Files::move(root + "/a.pdf", root + "/b.pdf").isEmpty());
         QCOMPARE(read(root + "/b.pdf"), "B");
         QCOMPARE(read(root + "/a.pdf"), "A");
-        put(root + "/c-notes.md", "older notes");
+        write(root + "/c-notes.md", "older notes");
         QVERIFY(!Files::move(root + "/a.pdf", root + "/c.pdf").isEmpty());
         QCOMPARE(read(root + "/c-notes.md"), "older notes");
         QCOMPARE(Files::move(root + "/a.pdf", root + "/d.pdf"), QString());
@@ -161,13 +159,13 @@ private slots:
         for (int i = 0; i < 150; ++i) {
             Paper next = paper(root + QStringLiteral("/%1.pdf").arg(i), QStringLiteral("T%1").arg(i));
             next.root = root;
-            put(next.path, QByteArray::number(i));
+            write(next.path, QByteArray::number(i));
             QVERIFY(!library.ensureDocument(next).isEmpty());
             QVERIFY(library.saveFacts(next));
             moves.append({next.path, root + QStringLiteral("/new-%1.pdf").arg(i)});
         }
         QVERIFY(library.changeTags(moves[3].from, {"kept"}, {}));
-        put(moves[7].to, "in the way");
+        write(moves[7].to, "in the way");
         QList<Move> done;
         QCOMPARE(library.moveFiles(moves, &done).size(), 1);
         QCOMPARE(done.size(), 149);

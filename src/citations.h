@@ -26,7 +26,8 @@ public:
     enum Role { Path = Qt::UserRole + 1, Title, Key, Text, Missing, Parsed, Kept };
     using Then = std::function<void(const QString &)>;
     using Read = std::function<void(const QString &path, int pages, int limit, const Then &then)>;
-    using Ask = std::function<void(const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &)> &source, const Then &then)>;
+    using Ask = std::function<void(const QString &path, int pages, int limit, const QString &question,
+                                   const std::function<QString(const QString &)> &source, const Then &then)>;
 
     Citations(Library &library, Settings &settings, Shelf &shelf, const Read &read, const Ask &ask, QObject *parent = nullptr);
 
@@ -55,7 +56,8 @@ public:
     Q_INVOKABLE void completeAll(bool withAgent);
     Q_INVOKABLE void stop();
     Q_INVOKABLE QString document() const;
-    Q_INVOKABLE static void colour(QQuickTextDocument *document, const QColor &type, const QColor &key, const QColor &field, const QColor &comment);
+    Q_INVOKABLE static void colour(QQuickTextDocument *document, const QColor &type, const QColor &key, const QColor &field,
+                                   const QColor &comment);
 
 signals:
     void counted();
@@ -67,8 +69,10 @@ signals:
 private:
     Paper paperAt(const QString &path) const;
     BibEntry entryOf(const QString &path, const QString &text) const;
-    void find(const QString &path, const QString &text, const std::function<void(const QString &text, const QString &origin, const QStringList &changed)> &then);
-    void consult(const QString &path, const QString &text, const std::function<void(const QString &text, const QString &origin, const QStringList &changed)> &then);
+    void find(const QString &path, const QString &text,
+              const std::function<void(const QString &text, const QString &origin, const QStringList &changed)> &then);
+    void consult(const QString &path, const QString &text,
+                 const std::function<void(const QString &text, const QString &origin, const QStringList &changed)> &then);
     void nextInBatch();
     void setWorking(bool on);
     void refreshRow(const QString &path);

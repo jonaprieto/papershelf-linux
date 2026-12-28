@@ -4,7 +4,7 @@
 #include <QJsonObject>
 #include <QString>
 
-#include "backend.h"
+#include "places.h"
 
 // The library for AI agents: the Model Context Protocol, one JSON message a
 // line. It keeps nothing between calls but the client's name, which signs the

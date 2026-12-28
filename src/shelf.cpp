@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <numeric>
 
+#include "naming.h"
+
 namespace {
 
 double sizeNumber(QString text) {
@@ -25,15 +27,9 @@ double sizeNumber(QString text) {
     return text.toDouble() * scale;
 }
 
-QString folded(const QString &text) {
-    QString out;
-    for (const QChar c : text.normalized(QString::NormalizationForm_D))
-        if (c.category() != QChar::Mark_NonSpacing)
-            out.append(c.toCaseFolded());
-    return out;
-}
+QString folded(const QString &text) { return Naming::withoutAccents(text).toCaseFolded(); }
 
-}
+} // namespace
 
 PaperQuery PaperQuery::parse(const QString &query) {
     PaperQuery out;
@@ -53,8 +49,11 @@ PaperQuery PaperQuery::parse(const QString &query) {
             text.append(quoted ? '"' + value + '"' : value);
         } else if (fields.contains(field)) {
             const bool closed = quoted && match.captured(0).endsWith('"');
-            out.terms.append({field, field == "tag" && closed ? QChar('=') : match.captured(2).isEmpty() ? QChar() : match.captured(2)[0], folded(value),
-                              field == "size" ? sizeNumber(value) : value.toDouble()});
+            out.terms.append({field,
+                              field == "tag" && closed      ? QChar('=')
+                              : match.captured(2).isEmpty() ? QChar()
+                                                            : match.captured(2)[0],
+                              folded(value), field == "size" ? sizeNumber(value) : value.toDouble()});
         } else {
             const QString whole = match.captured(1).isEmpty() ? value : match.captured(1) + ':' + value;
             out.terms.append({{}, {}, folded(whole), 0});
@@ -87,13 +86,17 @@ bool PaperQuery::matches(const Paper &paper, const QString &haystack) const {
         else if (term.field == "pages")
             good = compare(term, paper.pages);
         else if (term.field == "size")
-            good = term.compare.isNull() ? qAbs(double(paper.bytes) - term.number) < term.number * 0.05 : compare(term, double(paper.bytes));
+            good =
+                term.compare.isNull() ? qAbs(double(paper.bytes) - term.number) < term.number * 0.05 : compare(term, double(paper.bytes));
         else if (term.field == "tag")
             good = std::any_of(paper.tags.begin(), paper.tags.end(), [&](const QString &tag) {
                 return term.compare == '=' ? folded(tag) == term.text : folded(tag).startsWith(term.text);
             });
         else if (term.field == "is")
-            good = term.text == "locked" ? paper.locked : term.text == "broken" ? paper.unreadable : term.text == "reading" ? paper.page > 1 : false;
+            good = term.text == "locked"    ? paper.locked
+                   : term.text == "broken"  ? paper.unreadable
+                   : term.text == "reading" ? paper.page > 1
+                                            : false;
         if (!good)
             return false;
     }
@@ -115,32 +118,66 @@ Shelf::Shelf(QObject *parent) : QAbstractListModel(parent) {
 int Shelf::rowCount(const QModelIndex &parent) const { return parent.isValid() ? 0 : int(m_visible.size()); }
 
 QHash<int, QByteArray> Shelf::roleNames() const {
-    return {{Path, "path"}, {Title, "title"}, {Author, "author"}, {Year, "year"}, {Pages, "pages"}, {Size, "size"}, {Folder, "folder"},
-            {FileName, "fileName"}, {Modified, "modified"}, {Page, "page"}, {Opened, "opened"}, {Locked, "locked"},
-            {Unreadable, "unreadable"}, {Stamp, "stamp"}, {Snippet, "snippet"}, {HitPage, "hitPage"}, {HitWords, "hitWords"}, {Tags, "tags"}};
+    return {{Path, "path"},
+            {Title, "title"},
+            {Author, "author"},
+            {Year, "year"},
+            {Pages, "pages"},
+            {Size, "size"},
+            {Folder, "folder"},
+            {FileName, "fileName"},
+            {Modified, "modified"},
+            {Page, "page"},
+            {Opened, "opened"},
+            {Locked, "locked"},
+            {Unreadable, "unreadable"},
+            {Stamp, "stamp"},
+            {Snippet, "snippet"},
+            {HitPage, "hitPage"},
+            {HitWords, "hitWords"},
+            {Tags, "tags"}};
 }
 
 QVariant Shelf::value(const Paper &paper, int role) const {
     switch (role) {
-    case Path: return paper.path;
-    case Title: return paper.shownTitle();
-    case Author: return paper.author;
-    case Year: return paper.year;
-    case Pages: return paper.pages;
-    case Size: return paper.bytes;
-    case Folder: return paper.folder();
-    case FileName: return paper.fileName();
-    case Modified: return QDateTime::fromMSecsSinceEpoch(paper.modified / 1'000'000);
-    case Page: return paper.page;
-    case Opened: return paper.opened;
-    case Locked: return paper.locked;
-    case Unreadable: return paper.unreadable;
-    case Stamp: return QString::number(paper.modified, 36);
-    case Snippet: return m_hits.value(paper.path).snippet;
-    case HitPage: return m_hits.value(paper.path).page;
-    case HitWords: return m_hits.contains(paper.path) ? m_hits.value(paper.path).words() : QString();
-    case Tags: return paper.tags;
-    default: return {};
+    case Path:
+        return paper.path;
+    case Title:
+        return paper.shownTitle();
+    case Author:
+        return paper.author;
+    case Year:
+        return paper.year;
+    case Pages:
+        return paper.pages;
+    case Size:
+        return paper.bytes;
+    case Folder:
+        return paper.folder();
+    case FileName:
+        return paper.fileName();
+    case Modified:
+        return QDateTime::fromMSecsSinceEpoch(paper.modified / 1'000'000);
+    case Page:
+        return paper.page;
+    case Opened:
+        return paper.opened;
+    case Locked:
+        return paper.locked;
+    case Unreadable:
+        return paper.unreadable;
+    case Stamp:
+        return QString::number(paper.modified, 36);
+    case Snippet:
+        return m_hits.value(paper.path).snippet;
+    case HitPage:
+        return m_hits.value(paper.path).page;
+    case HitWords:
+        return m_hits.contains(paper.path) ? m_hits.value(paper.path).words() : QString();
+    case Tags:
+        return paper.tags;
+    default:
+        return {};
     }
 }
 
@@ -157,9 +194,7 @@ QVariantMap Shelf::details(const QString &path) const {
     return out;
 }
 
-QVariantMap Shelf::at(int row) const {
-    return row >= 0 && row < m_visible.size() ? details(m_papers[m_visible[row]].path) : QVariantMap();
-}
+QVariantMap Shelf::at(int row) const { return row >= 0 && row < m_visible.size() ? details(m_papers[m_visible[row]].path) : QVariantMap(); }
 
 int Shelf::rowOf(const QString &path) const {
     const auto found = m_rows.constFind(m_rows.contains(path) ? path : m_moved.value(path));
@@ -193,8 +228,8 @@ QVariantMap Shelf::counts() const {
 }
 
 QString Shelf::haystack(const Paper &paper) {
-    return folded(paper.shownTitle() + '\n' + paper.author + '\n' + paper.path.mid(paper.root.lastIndexOf('/') + 1) + '\n'
-                  + (paper.year ? QString::number(paper.year) : QString()));
+    return folded(paper.shownTitle() + '\n' + paper.author + '\n' + paper.path.mid(paper.root.lastIndexOf('/') + 1) + '\n' +
+                  (paper.year ? QString::number(paper.year) : QString()));
 }
 
 void Shelf::replace(const QList<Paper> &papers) {
@@ -233,8 +268,9 @@ void Shelf::update(const QList<Paper> &papers) {
             next.opened = old.opened;
             next.page = old.page;
         }
-        const bool shown = old.title != next.title || old.author != next.author || old.modified != next.modified || old.pages != next.pages
-            || old.locked != next.locked || old.unreadable != next.unreadable || old.bytes != next.bytes || old.year != next.year;
+        const bool shown = old.title != next.title || old.author != next.author || old.modified != next.modified ||
+                           old.pages != next.pages || old.locked != next.locked || old.unreadable != next.unreadable ||
+                           old.bytes != next.bytes || old.year != next.year;
         old = next;
         m_haystacks[*row] = haystack(next);
         grew = grew || shown;
@@ -361,13 +397,14 @@ void Shelf::filter() {
     QList<int> visible;
     for (const int row : std::as_const(m_order)) {
         const Paper &paper = m_papers[row];
-        if ((m_view == "reading" && !(paper.page > 1 && paper.page < paper.pages)) || (m_view == "recent" && paper.added <= since)
-            || (m_view == "problems" && !paper.locked && !paper.unreadable))
+        if ((m_view == "reading" && !(paper.page > 1 && paper.page < paper.pages)) || (m_view == "recent" && paper.added <= since) ||
+            (m_view == "problems" && !paper.locked && !paper.unreadable))
             continue;
         if (!inside.isEmpty() && !paper.path.startsWith(inside))
             continue;
         const bool hit = m_hits.contains(paper.path);
-        if (textOnly ? hit && query.matches(paper, m_haystacks[row]) : query.matches(paper, m_haystacks[row]) || (hit && fields.matches(paper, {})))
+        if (textOnly ? hit && query.matches(paper, m_haystacks[row])
+                     : query.matches(paper, m_haystacks[row]) || (hit && fields.matches(paper, {})))
             visible.append(row);
     }
     if (visible == m_visible) {
@@ -375,7 +412,7 @@ void Shelf::filter() {
             emit dataChanged(index(0), index(int(m_visible.size()) - 1));
     } else {
         beginResetModel();
-        m_visible = visible;
+        m_visible = std::move(visible);
         endResetModel();
     }
     emit filtered();
@@ -469,8 +506,13 @@ void Shelf::buildFolders() {
     QVariantList out;
     auto add = [&](auto &&self, const QString &path, int depth) -> void {
         QStringList inner(children[path].begin(), children[path].end());
-        out.append(QVariantMap{{"path", path}, {"name", path.section('/', -1)}, {"depth", depth}, {"count", counts.value(path)},
-                               {"children", !inner.isEmpty()}, {"open", m_open.contains(path)}, {"missing", m_missing.contains(path)},
+        out.append(QVariantMap{{"path", path},
+                               {"name", path.section('/', -1)},
+                               {"depth", depth},
+                               {"count", counts.value(path)},
+                               {"children", !inner.isEmpty()},
+                               {"open", m_open.contains(path)},
+                               {"missing", m_missing.contains(path)},
                                {"root", depth == 0}});
         if (!m_open.contains(path))
             return;
@@ -541,11 +583,15 @@ QVariantList Shelf::find(const QString &query, int limit) const {
         ranked.append({rank, row});
     }
     if (first.isEmpty())
-        std::stable_sort(ranked.begin(), ranked.end(), [this](auto a, auto b) { return m_papers[a.second].opened > m_papers[b.second].opened; });
+        std::stable_sort(ranked.begin(), ranked.end(),
+                         [this](auto a, auto b) { return m_papers[a.second].opened > m_papers[b.second].opened; });
     else
         std::stable_sort(ranked.begin(), ranked.end(), [](auto a, auto b) { return a.first < b.first; });
     QVariantList out;
     for (const auto &[rank, row] : ranked.first(std::min<qsizetype>(limit, ranked.size())))
-        out.append(QVariantMap{{"path", m_papers[row].path}, {"title", m_papers[row].shownTitle()}, {"author", m_papers[row].author}, {"folder", m_papers[row].folder()}});
+        out.append(QVariantMap{{"path", m_papers[row].path},
+                               {"title", m_papers[row].shownTitle()},
+                               {"author", m_papers[row].author},
+                               {"folder", m_papers[row].folder()}});
     return out;
 }

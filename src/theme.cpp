@@ -17,10 +17,10 @@ namespace {
 // Without Omarchy: a dark surface and Omarchy's fallback yellow.
 const QHash<QString, QColor> &fallbackColors() {
     static const QHash<QString, QColor> colors{
-        {"accent", QColor("#FFD60A")},  {"background", QColor("#0e0e10")}, {"foreground", QColor("#e6e6e9")},
-        {"selection", QColor("#3a3a40")}, {"muted", QColor("#5c5c66")},    {"red", QColor("#f7768e")},
-        {"green", QColor("#9ece6a")},   {"yellow", QColor("#e0af68")},     {"orange", QColor("#ff9e64")},
-        {"blue", QColor("#7aa2f7")},    {"magenta", QColor("#bb9af7")},    {"cyan", QColor("#7dcfff")},
+        {"accent", QColor("#FFD60A")},    {"background", QColor("#0e0e10")}, {"foreground", QColor("#e6e6e9")},
+        {"selection", QColor("#3a3a40")}, {"muted", QColor("#5c5c66")},      {"red", QColor("#f7768e")},
+        {"green", QColor("#9ece6a")},     {"yellow", QColor("#e0af68")},     {"orange", QColor("#ff9e64")},
+        {"blue", QColor("#7aa2f7")},      {"magenta", QColor("#bb9af7")},    {"cyan", QColor("#7dcfff")},
     };
     return colors;
 }
@@ -30,10 +30,17 @@ const QHash<QString, QColor> &fallbackColors() {
 // (Omarchy's full resolver) tries them.
 const QList<QStringList> &aliases() {
     static const QList<QStringList> aliases{
-        {"background", "bg", "color0"}, {"foreground", "fg", "color7"}, {"red", "color1"},
-        {"green", "color2"}, {"yellow", "color3"}, {"blue", "color4"}, {"magenta", "color5", "purple"},
-        {"cyan", "color6"}, {"muted", "color8", "dark_foreground"},
-        {"selection", "selection_background", "color8", "background"}, {"orange", "yellow"},
+        {"background", "bg", "color0"},
+        {"foreground", "fg", "color7"},
+        {"red", "color1"},
+        {"green", "color2"},
+        {"yellow", "color3"},
+        {"blue", "color4"},
+        {"magenta", "color5", "purple"},
+        {"cyan", "color6"},
+        {"muted", "color8", "dark_foreground"},
+        {"selection", "selection_background", "color8", "background"},
+        {"orange", "yellow"},
     };
     return aliases;
 }
@@ -46,8 +53,7 @@ double luminance(const QColor &c) {
 } // namespace
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
-    : QObject(parent),
-      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+    : QObject(parent), m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
     QGuiApplication::styleHints()->setUseHoverEffects(true);
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
@@ -67,8 +73,7 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
     connect(&m_roundingProcess, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
         m_roundingTimeout.stop();
         const auto value = QJsonDocument::fromJson(m_roundingProcess.readAllStandardOutput()).object().value("int");
-        if (code == 0 && status == QProcess::NormalExit && value.isDouble() && value.toInt(-1) >= 0
-            && value.toInt() != m_radius) {
+        if (code == 0 && status == QProcess::NormalExit && value.isDouble() && value.toInt(-1) >= 0 && value.toInt() != m_radius) {
             m_radius = value.toInt();
             emit changed();
         }
@@ -82,9 +87,9 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
     // in effect (a theme switch, the user's own config), so ask again then
     // rather than polling.
     const QString events = !hyprlandEvents.isEmpty() ? hyprlandEvents
-                         : hyprland ? qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hypr/"
-                                          + qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE") + "/.socket2.sock"
-                                    : QString();
+                           : hyprland                ? qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hypr/" +
+                                                           qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE") + "/.socket2.sock"
+                                                     : QString();
     connect(&m_events, &QLocalSocket::readyRead, this, [this] {
         while (m_events.canReadLine())
             if (m_events.readLine().startsWith("configreloaded>>"))
@@ -192,9 +197,7 @@ QVariantMap Theme::colors() const {
 }
 
 // Black or white, whichever reads on the accent (WCAG relative luminance).
-QColor Theme::accentForeground() const {
-    return luminance(accent()) > .179 ? QColor("black") : QColor("white");
-}
+QColor Theme::accentForeground() const { return luminance(accent()) > .179 ? QColor("black") : QColor("white"); }
 
 void Theme::reload() {
     const auto paths = m_watcher.files() + m_watcher.directories();
@@ -207,8 +210,8 @@ void Theme::reload() {
     QString ancestor = m_directory;
     while (!QFileInfo::exists(ancestor) && ancestor != "/")
         ancestor = QFileInfo(ancestor).absolutePath();
-    QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory,
-                           m_directory + "/theme", m_directory + "/theme/colors.toml"};
+    QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory, m_directory + "/theme",
+                           m_directory + "/theme/colors.toml"};
     candidates.removeDuplicates();
     for (const auto &path : candidates)
         if (QFileInfo::exists(path))

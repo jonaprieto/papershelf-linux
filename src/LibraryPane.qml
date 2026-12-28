@@ -14,37 +14,56 @@ Item {
     property int tick: 0
 
     readonly property var orders: ({
-        "folder": qsTr("Folder"), "title": qsTr("Title"), "author": qsTr("Author"), "year": qsTr("Year"), "name": qsTr("File name"),
-        "size": qsTr("Size"), "pages": qsTr("Pages"), "modified": qsTr("Modified"), "added": qsTr("Added"), "opened": qsTr("Opened")
-    })
+            "folder": qsTr("Folder"),
+            "title": qsTr("Title"),
+            "author": qsTr("Author"),
+            "year": qsTr("Year"),
+            "name": qsTr("File name"),
+            "size": qsTr("Size"),
+            "pages": qsTr("Pages"),
+            "modified": qsTr("Modified"),
+            "added": qsTr("Added"),
+            "opened": qsTr("Opened")
+        })
 
-    onViewChanged: if (!search.activeFocus && !win.reading) Qt.callLater(focusList)
+    onViewChanged: if (!search.activeFocus && !win.reading)
+        Qt.callLater(focusList)
     Component.onCompleted: focusList()
 
-    function pathAt(row) { return tick >= 0 ? (shelf.at(row).path || "") : "" }
-    function focusSearch() { search.forceActiveFocus(); search.selectAll() }
-    function focusList() { view.forceActiveFocus() }
-    function openSelected() { if (selectedPath !== "") openRow(view.currentIndex) }
+    function pathAt(row) {
+        return tick >= 0 ? (shelf.at(row).path || "") : "";
+    }
+    function focusSearch() {
+        search.forceActiveFocus();
+        search.selectAll();
+    }
+    function focusList() {
+        view.forceActiveFocus();
+    }
+    function openSelected() {
+        if (selectedPath !== "")
+            openRow(view.currentIndex);
+    }
     function openRow(row) {
-        const paper = shelf.at(row)
-        backend.joinPanes()
-        backend.open(paper.path, paper.hitPage > 0 ? paper.hitPage - 1 : -1, paper.hitWords)
+        const paper = shelf.at(row);
+        backend.tabs.joinPanes();
+        backend.tabs.open(paper.path, paper.hitPage > 0 ? paper.hitPage - 1 : -1, paper.hitWords);
     }
     function show(mode) {
-        coversAnyway = mode === "covers"
-        backend.settings.viewMode = mode
+        coversAnyway = mode === "covers";
+        backend.settings.viewMode = mode;
     }
     function filterByTag(name) {
-        const wanted = "tag:\"" + name + "\""
-        shelf.query = shelf.query === wanted ? "" : wanted
+        const wanted = "tag:\"" + name + "\"";
+        shelf.query = shelf.query === wanted ? "" : wanted;
     }
     function nudge(across, down) {
         if (!covers)
-            down > 0 ? list.incrementCurrentIndex() : down < 0 ? list.decrementCurrentIndex() : undefined
+            down > 0 ? list.incrementCurrentIndex() : down < 0 ? list.decrementCurrentIndex() : undefined;
         else if (down !== 0)
-            down > 0 ? grid.moveCurrentIndexDown() : grid.moveCurrentIndexUp()
+            down > 0 ? grid.moveCurrentIndexDown() : grid.moveCurrentIndexUp();
         else
-            (across > 0) !== win.rightToLeft ? grid.moveCurrentIndexRight() : grid.moveCurrentIndexLeft()
+            (across > 0) !== win.rightToLeft ? grid.moveCurrentIndexRight() : grid.moveCurrentIndexLeft();
     }
 
     Connections {
@@ -52,16 +71,26 @@ Item {
         property real gridY: 0
         property real listY: 0
         property int row: 0
-        function onModelAboutToBeReset() { row = pane.view.currentIndex; gridY = grid.contentY; listY = list.contentY; pane.keptPath = pane.selectedPath }
-        function onModelReset() {
-            pane.tick++
-            const found = pane.shelf.rowOf(pane.keptPath)
-            const gone = found < 0 && pane.keptPath !== "" && !pane.shelf.details(pane.keptPath).path
-            grid.currentIndex = list.currentIndex = Math.min(pane.shelf.count - 1, gone ? row : Math.max(0, found))
-            grid.contentY = Math.max(0, Math.min(gridY, grid.contentHeight - grid.height))
-            list.contentY = Math.max(0, Math.min(listY, list.contentHeight - list.height))
+        function onModelAboutToBeReset() {
+            row = pane.view.currentIndex;
+            gridY = grid.contentY;
+            listY = list.contentY;
+            pane.keptPath = pane.selectedPath;
         }
-        function onFilterChanged() { grid.contentY = 0; list.contentY = 0; if (!pane.shelf.inText) pane.coversAnyway = false }
+        function onModelReset() {
+            pane.tick++;
+            const found = pane.shelf.rowOf(pane.keptPath);
+            const gone = found < 0 && pane.keptPath !== "" && !pane.shelf.details(pane.keptPath).path;
+            grid.currentIndex = list.currentIndex = Math.min(pane.shelf.count - 1, gone ? row : Math.max(0, found));
+            grid.contentY = Math.max(0, Math.min(gridY, grid.contentHeight - grid.height));
+            list.contentY = Math.max(0, Math.min(listY, list.contentHeight - list.height));
+        }
+        function onFilterChanged() {
+            grid.contentY = 0;
+            list.contentY = 0;
+            if (!pane.shelf.inText)
+                pane.coversAnyway = false;
+        }
     }
 
     component Cover: Item {
@@ -84,24 +113,32 @@ Item {
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 12
-                opacity: 0.6
+                font.pixelSize: Look.text
+                opacity: Look.muted
                 visible: cover.width > 60
             }
         }
-        Rectangle { anchors.fill: parent; color: "white"; visible: picture.status === Image.Ready }
+        Rectangle {
+            anchors.fill: parent
+            color: "white"
+            visible: picture.status === Image.Ready
+        }
         Image {
             id: picture
             anchors.fill: parent
             asynchronous: true
-            readonly property real tall: implicitHeight / Math.max(1, implicitWidth)
+            readonly property real tall: sourceSize.height / Math.max(1, sourceSize.width)
             objectName: "cover " + cover.path.split("/").pop()
             fillMode: tall > 1.15 && tall < 1.6 ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             verticalAlignment: fillMode === Image.PreserveAspectCrop ? Image.AlignTop : Image.AlignVCenter
             mipmap: true
             source: cover.path === "" || cover.locked || cover.broken ? "" : "image://cover/" + cover.stamp + "/" + encodeURIComponent(cover.path)
         }
-        Rectangle { anchors.fill: parent; color: "transparent"; border.color: theme.line }
+        Rectangle {
+            anchors.fill: parent
+            color: "transparent"
+            border.color: theme.line
+        }
     }
 
     component TagRow: Row {
@@ -120,25 +157,70 @@ Item {
                 onClicked: pane.filterByTag(modelData)
             }
         }
-        Label { visible: tagRow.tags.length > tagRow.shown; height: 17; leftPadding: 4; rightPadding: 4; verticalAlignment: Text.AlignVCenter; text: "+" + (tagRow.tags.length - tagRow.shown); font.pixelSize: 10; background: Rectangle { radius: Math.min(4, theme.radius); color: theme.background } }
+        Label {
+            visible: tagRow.tags.length > tagRow.shown
+            height: 17
+            leftPadding: 4
+            rightPadding: 4
+            verticalAlignment: Text.AlignVCenter
+            text: "+" + (tagRow.tags.length - tagRow.shown)
+            font.pixelSize: Look.tiny
+            background: Rectangle {
+                radius: Look.corner
+                color: theme.background
+            }
+        }
     }
 
     component PaperMenu: Menu {
         id: choices
         property var paper: ({})
         property int row: 0
-        function showFor(at) { row = at; paper = pane.shelf.at(at); popup() }
-        MenuItem { text: qsTr("Open"); onTriggered: pane.openRow(choices.row) }
-        MenuItem { text: qsTr("Open beside"); onTriggered: backend.openBeside(choices.paper.path) }
-        MenuItem { text: qsTr("Edit the details"); onTriggered: win.editDetails(choices.paper.path) }
-        MenuItem { text: qsTr("Tags"); onTriggered: win.editTags(choices.paper.path) }
-        MenuItem { text: qsTr("Citation"); onTriggered: win.editCitation(choices.paper.path) }
-        MenuItem { text: qsTr("Rename the file"); onTriggered: win.run("rename") }
-        MenuItem { text: qsTr("Show in the file manager"); onTriggered: backend.showInFiles(choices.paper.path) }
-        MenuItem { text: qsTr("Copy the path"); onTriggered: backend.copy(choices.paper.path) }
-        MenuItem { text: qsTr("Move to the trash"); onTriggered: win.trash(choices.paper.path) }
+        function showFor(at) {
+            row = at;
+            paper = pane.shelf.at(at);
+            popup();
+        }
+        MenuItem {
+            text: qsTr("Open")
+            onTriggered: pane.openRow(choices.row)
+        }
+        MenuItem {
+            text: qsTr("Open beside")
+            onTriggered: backend.tabs.openBeside(choices.paper.path)
+        }
+        MenuItem {
+            text: qsTr("Edit the details")
+            onTriggered: win.editDetails(choices.paper.path)
+        }
+        MenuItem {
+            text: qsTr("Tags")
+            onTriggered: win.editTags(choices.paper.path)
+        }
+        MenuItem {
+            text: qsTr("Citation")
+            onTriggered: win.editCitation(choices.paper.path)
+        }
+        MenuItem {
+            text: qsTr("Rename the file")
+            onTriggered: win.run("rename")
+        }
+        MenuItem {
+            text: qsTr("Show in the file manager")
+            onTriggered: backend.showInFiles(choices.paper.path)
+        }
+        MenuItem {
+            text: qsTr("Copy the path")
+            onTriggered: backend.copy(choices.paper.path)
+        }
+        MenuItem {
+            text: qsTr("Move to the trash")
+            onTriggered: win.trash(choices.paper.path)
+        }
     }
-    PaperMenu { id: paperMenu }
+    PaperMenu {
+        id: paperMenu
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -157,20 +239,36 @@ Item {
                 hint: qsTr("Search titles, authors and the text inside")
                 text: pane.shelf.query
                 onTextEdited: pane.shelf.query = text
-                Keys.onEscapePressed: { if (text !== "") pane.shelf.query = ""; else pane.focusList() }
+                Keys.onEscapePressed: {
+                    if (text !== "")
+                        pane.shelf.query = "";
+                    else
+                        pane.focusList();
+                }
                 Keys.onDownPressed: pane.focusList()
-                onAccepted: { pane.focusList(); pane.openSelected() }
+                onAccepted: {
+                    pane.focusList();
+                    pane.openSelected();
+                }
                 ToolTip.visible: activeFocus && text === ""
                 ToolTip.delay: 900
                 ToolTip.text: qsTr("Narrow it with author: title: year:>2010 pages:<20 size:>5M folder: tag: text: is:locked")
             }
-            BusyIndicator { visible: pane.shelf.searching; running: visible; implicitWidth: 24; implicitHeight: 24; padding: 0 }
-            Item { Layout.fillWidth: true }
+            BusyIndicator {
+                visible: pane.shelf.searching
+                running: visible
+                implicitWidth: 24
+                implicitHeight: 24
+                padding: 0
+            }
+            Item {
+                Layout.fillWidth: true
+            }
             Label {
                 objectName: "tally"
                 text: qsTr("%Ln papers", "", pane.shelf.count)
-                font.pixelSize: 12
-                opacity: 0.6
+                font.pixelSize: Look.text
+                opacity: Look.muted
                 visible: pane.width > 560
             }
             Btn {
@@ -196,11 +294,33 @@ Item {
                 tip: backend.settings.sortDescending ? qsTr("Descending") : qsTr("Ascending")
                 onClicked: backend.settings.sortDescending = !backend.settings.sortDescending
             }
-            IconBtn { glyph: "quote"; tip: qsTr("Bibliography of these papers"); onClicked: win.run("viewBibliography") }
-            IconBtn { glyph: "copies"; tip: qsTr("Find duplicates"); onClicked: win.run("duplicates") }
-            IconBtn { glyph: "rename"; tip: qsTr("Rename these papers"); onClicked: win.run("renameListed") }
-            IconBtn { glyph: "grid"; chosen: pane.covers; tip: qsTr("Covers"); onClicked: pane.show("covers") }
-            IconBtn { glyph: "list"; chosen: !pane.covers; tip: qsTr("List"); onClicked: pane.show("list") }
+            IconBtn {
+                glyph: "quote"
+                tip: qsTr("Bibliography of these papers")
+                onClicked: win.run("viewBibliography")
+            }
+            IconBtn {
+                glyph: "copies"
+                tip: qsTr("Find duplicates")
+                onClicked: win.run("duplicates")
+            }
+            IconBtn {
+                glyph: "rename"
+                tip: qsTr("Rename these papers")
+                onClicked: win.run("renameListed")
+            }
+            IconBtn {
+                glyph: "grid"
+                chosen: pane.covers
+                tip: qsTr("Covers")
+                onClicked: pane.show("covers")
+            }
+            IconBtn {
+                glyph: "list"
+                chosen: !pane.covers
+                tip: qsTr("List")
+                onClicked: pane.show("list")
+            }
         }
 
         Item {
@@ -244,16 +364,21 @@ Item {
                     width: GridView.view.cellWidth
                     height: GridView.view.cellHeight
 
-                    Rectangle {
+                    RowBack {
                         anchors.fill: parent
                         anchors.margins: 3
                         radius: Math.min(8, theme.radius)
-                        color: cell.GridView.isCurrentItem ? theme.accent : theme.foreground
-                        opacity: cell.GridView.isCurrentItem ? 0.18 : hover.hovered ? 0.06 : 0
+                        current: cell.GridView.isCurrentItem
+                        hovered: hover.hovered
                     }
                     Cover {
                         id: picture
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            top: parent.top
+                            margins: 10
+                        }
                         height: Math.round(width * 1.32)
                         path: cell.path
                         stamp: cell.stamp
@@ -262,37 +387,85 @@ Item {
                         broken: cell.unreadable
                     }
                     Rectangle {
-                        anchors { left: picture.left; bottom: picture.bottom }
+                        anchors {
+                            left: picture.left
+                            bottom: picture.bottom
+                        }
                         width: picture.width * (cell.pages > 0 ? cell.page / cell.pages : 0)
                         height: 3
                         color: theme.accent
                         visible: cell.page > 1
                     }
                     Rectangle {
-                        anchors { right: picture.right; top: picture.top; margins: 6 }
+                        anchors {
+                            right: picture.right
+                            top: picture.top
+                            margins: 6
+                        }
                         visible: cell.hitPage > 0
                         width: hitLabel.implicitWidth + 10
                         height: 20
-                        radius: Math.min(4, theme.radius)
+                        radius: Look.corner
                         color: theme.accent
-                        Label { id: hitLabel; anchors.centerIn: parent; text: qsTr("p. %1").arg(cell.hitPage); font.pixelSize: 11; color: theme.accentForeground }
+                        Label {
+                            id: hitLabel
+                            anchors.centerIn: parent
+                            text: qsTr("p. %1").arg(cell.hitPage)
+                            font.pixelSize: Look.small
+                            color: theme.accentForeground
+                        }
                     }
-                    TagRow { anchors { left: picture.left; bottom: picture.bottom; margins: 5 } room: picture.width - 10; tags: cell.tags }
+                    TagRow {
+                        anchors {
+                            left: picture.left
+                            bottom: picture.bottom
+                            margins: 5
+                        }
+                        room: picture.width - 10
+                        tags: cell.tags
+                    }
                     Column {
-                        anchors { left: picture.left; right: picture.right; top: picture.bottom; topMargin: 5 }
-                        Label { width: parent.width; text: cell.title; font.pixelSize: 12; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; lineHeight: 0.95 }
+                        anchors {
+                            left: picture.left
+                            right: picture.right
+                            top: picture.bottom
+                            topMargin: 5
+                        }
+                        Label {
+                            width: parent.width
+                            text: cell.title
+                            font.pixelSize: Look.text
+                            elide: Text.ElideRight
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                            lineHeight: 0.95
+                        }
                         Label {
                             objectName: "why " + cell.path.split("/").pop()
                             width: parent.width
                             text: cell.locked ? qsTr("Needs a password") : cell.unreadable ? backend.whyUnreadable(cell.path) : cell.author + (cell.year > 0 ? (cell.author !== "" ? " · " : "") + cell.year : "")
-                            font.pixelSize: 11
-                            opacity: 0.55
+                            font.pixelSize: Look.small
+                            opacity: Look.muted
                             elide: Text.ElideRight
                         }
                     }
-                    HoverHandler { id: hover }
-                    TapHandler { onTapped: { grid.currentIndex = cell.index; grid.forceActiveFocus() } onDoubleTapped: pane.openRow(cell.index) }
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { grid.currentIndex = cell.index; paperMenu.showFor(cell.index) } }
+                    HoverHandler {
+                        id: hover
+                    }
+                    TapHandler {
+                        onTapped: {
+                            grid.currentIndex = cell.index;
+                            grid.forceActiveFocus();
+                        }
+                        onDoubleTapped: pane.openRow(cell.index)
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: {
+                            grid.currentIndex = cell.index;
+                            paperMenu.showFor(cell.index);
+                        }
+                    }
                     ToolTip.visible: hover.hovered && cell.snippet !== ""
                     ToolTip.delay: 400
                     ToolTip.text: cell.snippet.replace(/[\u0002\u0003]/g, "")
@@ -322,9 +495,9 @@ Item {
                     bottomPadding: 4
                     leftPadding: 8
                     text: backend.shortPath(section)
-                    font.pixelSize: 11
+                    font.pixelSize: Look.small
                     font.bold: true
-                    opacity: 0.55
+                    opacity: Look.muted
                     elide: Text.ElideMiddle
                 }
 
@@ -348,13 +521,12 @@ Item {
                     width: ListView.view.width
                     height: snippet !== "" ? 68 : 48
 
-                    Rectangle {
+                    RowBack {
                         anchors.fill: parent
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
-                        radius: Math.min(4, theme.radius)
-                        color: row.ListView.isCurrentItem ? theme.accent : theme.foreground
-                        opacity: row.ListView.isCurrentItem ? 0.18 : rowHover.hovered ? 0.06 : 0
+                        current: row.ListView.isCurrentItem
+                        hovered: rowHover.hovered
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -373,13 +545,18 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 1
-                            Label { Layout.fillWidth: true; text: row.title; elide: Text.ElideRight; font.pixelSize: 13 }
+                            Label {
+                                Layout.fillWidth: true
+                                text: row.title
+                                elide: Text.ElideRight
+                                font.pixelSize: Look.body
+                            }
                             Label {
                                 Layout.fillWidth: true
                                 text: row.locked ? qsTr("Needs a password") : row.unreadable ? backend.whyUnreadable(row.path) : row.author !== "" ? row.author : row.fileName
                                 elide: Text.ElideRight
-                                font.pixelSize: 11
-                                opacity: 0.6
+                                font.pixelSize: Look.small
+                                opacity: Look.muted
                             }
                             Label {
                                 Layout.fillWidth: true
@@ -388,18 +565,56 @@ Item {
                                 textFormat: Text.StyledText
                                 text: qsTr("p. %1").arg(row.hitPage) + "  " + win.markedSnippet(row.snippet)
                                 elide: Text.ElideRight
-                                font.pixelSize: 11
-                                opacity: 0.85
+                                font.pixelSize: Look.small
+                                opacity: Look.soft
                             }
                         }
-                        TagRow { room: pane.width * 0.24; tags: row.tags; visible: pane.width > 700 && tags.length > 0 }
-                        Label { Layout.preferredWidth: 44; text: row.year > 0 ? row.year : ""; font.pixelSize: 12; opacity: 0.6; visible: pane.width > 520 }
-                        Label { Layout.preferredWidth: 76; text: row.page > 1 ? row.page + " / " + row.pages : row.pages > 0 ? row.pages : ""; font.pixelSize: 12; opacity: 0.6; horizontalAlignment: Text.AlignRight; visible: pane.width > 600 }
-                        Label { Layout.preferredWidth: 64; text: win.size(row.size); font.pixelSize: 12; opacity: 0.6; horizontalAlignment: Text.AlignRight; visible: pane.width > 700 }
+                        TagRow {
+                            room: pane.width * 0.24
+                            tags: row.tags
+                            visible: pane.width > 700 && tags.length > 0
+                        }
+                        Label {
+                            Layout.preferredWidth: 44
+                            text: row.year > 0 ? row.year : ""
+                            font.pixelSize: Look.text
+                            opacity: Look.muted
+                            visible: pane.width > 520
+                        }
+                        Label {
+                            Layout.preferredWidth: 76
+                            text: row.page > 1 ? row.page + " / " + row.pages : row.pages > 0 ? row.pages : ""
+                            font.pixelSize: Look.text
+                            opacity: Look.muted
+                            horizontalAlignment: Text.AlignRight
+                            visible: pane.width > 600
+                        }
+                        Label {
+                            Layout.preferredWidth: 64
+                            text: win.size(row.size)
+                            font.pixelSize: Look.text
+                            opacity: Look.muted
+                            horizontalAlignment: Text.AlignRight
+                            visible: pane.width > 700
+                        }
                     }
-                    HoverHandler { id: rowHover }
-                    TapHandler { onTapped: { list.currentIndex = row.index; list.forceActiveFocus() } onDoubleTapped: pane.openRow(row.index) }
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { list.currentIndex = row.index; paperMenu.showFor(row.index) } }
+                    HoverHandler {
+                        id: rowHover
+                    }
+                    TapHandler {
+                        onTapped: {
+                            list.currentIndex = row.index;
+                            list.forceActiveFocus();
+                        }
+                        onDoubleTapped: pane.openRow(row.index)
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: {
+                            list.currentIndex = row.index;
+                            paperMenu.showFor(row.index);
+                        }
+                    }
                 }
             }
 
@@ -415,24 +630,37 @@ Item {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    font.pixelSize: 18
+                    font.pixelSize: Look.title
                     text: !empty.fresh ? qsTr("Nothing matches") : backend.stage !== "" ? qsTr("Looking for papers") : backend.settings.sources.length > 0 ? qsTr("No PDFs in these folders") : qsTr("Your library is empty")
                 }
                 Label {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    opacity: 0.65
-                    font.pixelSize: 13
+                    opacity: Look.muted
+                    font.pixelSize: Look.body
                     visible: empty.fresh && backend.stage === ""
                     text: qsTr("Add the folders where you keep your PDFs. PaperShelf reads them where they are and changes no file until you ask. You can also drop folders or papers here.")
                 }
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 8
-                    Btn { visible: empty.fresh; primary: true; text: qsTr("Add a folder"); onClicked: backend.pickFolder() }
-                    Btn { visible: empty.fresh; text: qsTr("Open a PDF"); onClicked: backend.pickFile() }
-                    Btn { visible: !empty.fresh; text: qsTr("Clear the search"); onClicked: pane.shelf.clear() }
+                    Btn {
+                        visible: empty.fresh
+                        primary: true
+                        text: qsTr("Add a folder")
+                        onClicked: backend.pickFolder()
+                    }
+                    Btn {
+                        visible: empty.fresh
+                        text: qsTr("Open a PDF")
+                        onClicked: backend.pickFile()
+                    }
+                    Btn {
+                        visible: !empty.fresh
+                        text: qsTr("Clear the search")
+                        onClicked: pane.shelf.clear()
+                    }
                 }
             }
         }

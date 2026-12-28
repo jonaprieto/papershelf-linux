@@ -11,11 +11,9 @@ double distanceTo(const QRectF &box, QPointF point) {
     return std::hypot(dx, dy * 3);
 }
 
-bool isHyphen(QChar c) {
-    return c == '-' || c == QChar(0x2010) || c == QChar(0x2011) || c == QChar(0x00AD);
-}
+bool isHyphen(QChar c) { return c == '-' || c == QChar(0x2010) || c == QChar(0x2011) || c == QChar(0x00AD); }
 
-}
+} // namespace
 
 int PageText::charAt(QPointF point) const {
     int best = -1;

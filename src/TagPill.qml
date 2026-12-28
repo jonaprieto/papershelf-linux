@@ -20,7 +20,7 @@ AbstractButton {
     Accessible.name: name
 
     background: Rectangle {
-        radius: Math.min(4, theme.radius)
+        radius: Look.corner
         color: pill.small ? theme.background : pill.chosen ? theme.accent : pill.hovered ? theme.raised : theme.sunken
         border.color: pill.small ? pill.tint : theme.line
         opacity: pill.chosen ? 0.35 : 1
@@ -31,16 +31,35 @@ AbstractButton {
             id: row
             anchors.centerIn: parent
             spacing: 5
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; visible: !pill.small; width: 8; height: 8; radius: 4; color: pill.tint }
-            Label { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, Math.max(12, pill.widest - pill.around)); text: pill.name; elide: Text.ElideRight; font.pixelSize: pill.small ? 10 : 12 }
-            Label { anchors.verticalCenter: parent.verticalCenter; visible: pill.tally >= 0; text: pill.tally.toLocaleString(Qt.locale(), 'f', 0); font.pixelSize: 10; opacity: 0.55 }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !pill.small
+                width: 8
+                height: 8
+                radius: 4
+                color: pill.tint
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, Math.max(12, pill.widest - pill.around))
+                text: pill.name
+                elide: Text.ElideRight
+                font.pixelSize: pill.small ? Look.tiny : Look.text
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: pill.tally >= 0
+                text: pill.tally.toLocaleString(Qt.locale(), 'f', 0)
+                font.pixelSize: Look.tiny
+                opacity: Look.muted
+            }
             Glyph {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: pill.glyph !== ""
                 name: pill.glyph
                 width: 11
                 height: 11
-                opacity: 0.7
+                opacity: Look.soft
             }
         }
     }

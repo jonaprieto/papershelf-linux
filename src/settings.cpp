@@ -25,13 +25,13 @@ const QHash<QString, QStringList> choices{
 };
 
 const QHash<QString, QPair<double, double>> ranges{
-    {"coverWidth", {110, 320}},   {"sidebarWidth", {160, 480}}, {"notesWidth", {240, 640}}, {"contentsWidth", {160, 480}},
-    {"pageGap", {0, 48}},         {"recentDays", {1, 365}},     {"aiTimeout", {15, 900}},   {"aiTextLimit", {2000, 400000}},
-    {"renderThreads", {1, 8}},    {"bibLineWidth", {0, 200}},  {"bibIndent", {0, 8}},
-    {"splitShare", {20, 80}},     {"nameLongest", {0, 230}},
+    {"coverWidth", {110, 320}}, {"sidebarWidth", {160, 480}}, {"notesWidth", {240, 640}}, {"contentsWidth", {160, 480}},
+    {"pageGap", {0, 48}},       {"recentDays", {1, 365}},     {"aiTimeout", {15, 900}},   {"aiTextLimit", {2000, 400000}},
+    {"renderThreads", {1, 8}},  {"bibLineWidth", {0, 200}},   {"bibIndent", {0, 8}},      {"splitShare", {20, 80}},
+    {"nameLongest", {0, 230}},
 };
 
-}
+} // namespace
 
 const QVariantMap &Settings::defaults() {
     static const QVariantMap values{
@@ -149,7 +149,6 @@ Settings::~Settings() {
 
 QVariant Settings::fitted(const QString &key, const QVariant &input, const QVariant &current) {
     const QVariant &standard = defaults()[key];
-    QVariant value = input;
     switch (standard.typeId()) {
     case QMetaType::Bool:
         return input.typeId() == QMetaType::Bool ? input : current;

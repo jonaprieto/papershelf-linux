@@ -90,16 +90,9 @@ QString clipBytes(QString text, qsizetype most) {
     return text;
 }
 
-QString folded(const QString &text) {
-    QString out;
-    for (const QChar c : text.normalized(QString::NormalizationForm_D))
-        if (c.category() != QChar::Mark_NonSpacing)
-            out += c;
-    return out.normalized(QString::NormalizationForm_C);
-}
-
 QString withoutArticles(QString text) {
-    static const QSet<QString> articles{"the", "a", "an", "el", "la", "los", "las", "un", "una", "unos", "unas", "le", "les", "der", "die", "das", "il", "lo", "o", "os", "as"};
+    static const QSet<QString> articles{"the", "a",   "an",  "el",  "la",  "los", "las", "un", "una", "unos", "unas",
+                                        "le",  "les", "der", "die", "das", "il",  "lo",  "o",  "os",  "as"};
     while (true) {
         const qsizetype end = std::ranges::find_if(std::as_const(text), separates) - text.cbegin();
         if (end == text.size() || !articles.contains(text.left(end).toLower()))
@@ -109,7 +102,7 @@ QString withoutArticles(QString text) {
 }
 
 QString tidy(const QString &raw, const NameStyle &style) {
-    QString text = style.noAccents ? folded(raw) : raw.normalized(QString::NormalizationForm_C);
+    QString text = style.noAccents ? Naming::withoutAccents(raw) : raw.normalized(QString::NormalizationForm_C);
     if (style.letters == "lower")
         text = text.toLower();
     else if (style.letters == "upper")
@@ -120,12 +113,15 @@ QString tidy(const QString &raw, const NameStyle &style) {
         const bool word = QChar::isLetterOrNumber(c) || QChar::isMark(c);
         if (style.noSymbols && (c == '\'' || c == 0x2019))
             continue;
-        if (c == '-' || c == '_' || QChar::isSpace(c) || !QChar::isPrint(c) || (c < 128 && strchr("/:*?\"<>|\\", int(c))) || (style.ascii && c > 127) || (style.noSymbols && !word)) {
+        if (c == '-' || c == '_' || QChar::isSpace(c) || !QChar::isPrint(c) || (c < 128 && strchr("/:*?\"<>|\\", int(c))) ||
+            (style.ascii && c > 127) || (style.noSymbols && !word)) {
             gap = gap ? gap : c;
             continue;
         }
         if (gap && !out.isEmpty())
-            out += style.separator == "space" ? ' ' : style.separator == "underscore" || (style.separator == "keep" && gap == '_') ? '_' : '-';
+            out += style.separator == "space"                                                     ? ' '
+                   : style.separator == "underscore" || (style.separator == "keep" && gap == '_') ? '_'
+                                                                                                  : '-';
         gap = 0;
         out += QChar::fromUcs4(c);
     }
@@ -198,13 +194,14 @@ QString monthOf(qint64 modified) { return QDateTime::fromMSecsSinceEpoch(modifie
 
 constexpr int longestStem = 240;
 
-}
+} // namespace
 
 NameStyle NameStyle::from(const Settings &settings) {
-    return {settings.value("namePattern").toString(), settings.value("nameLetters").toString(), settings.value("nameSeparator").toString(),
-            settings.value("nameNoSymbols").toBool(), settings.value("nameNoAccents").toBool(), settings.value("nameAscii").toBool(),
-            settings.value("nameNoArticles").toBool(), settings.value("nameLongest").toInt(), settings.value("nameFolderDate").toBool(),
-            settings.value("nameMetadataDate").toBool(), settings.value("nameFileDate").toBool()};
+    return {
+        settings.value("namePattern").toString(),    settings.value("nameLetters").toString(), settings.value("nameSeparator").toString(),
+        settings.value("nameNoSymbols").toBool(),    settings.value("nameNoAccents").toBool(), settings.value("nameAscii").toBool(),
+        settings.value("nameNoArticles").toBool(),   settings.value("nameLongest").toInt(),    settings.value("nameFolderDate").toBool(),
+        settings.value("nameMetadataDate").toBool(), settings.value("nameFileDate").toBool()};
 }
 
 namespace Naming {
@@ -223,6 +220,14 @@ QStringList unknown(const QString &pattern) {
                 out.append(text);
     }
     return out;
+}
+
+QString withoutAccents(const QString &text) {
+    QString out;
+    for (const QChar c : text.normalized(QString::NormalizationForm_D))
+        if (c.category() != QChar::Mark_NonSpacing)
+            out += c;
+    return out.normalized(QString::NormalizationForm_C);
 }
 
 QString withoutDate(const QString &stem, QString *date) {
@@ -254,9 +259,10 @@ QString withoutDate(const QString &stem, QString *date) {
 }
 
 bool saysNothing(const QString &stem) {
-    static const QSet<QString> generic{"document", "documento", "doc", "docs", "file", "archivo", "scan", "scanned", "escaneo", "escaneado", "untitled", "sintitulo", "pdf",
-                                       "download", "downloaded", "descarga", "descargado", "image", "img", "new", "nuevo", "copy", "copia",
-                                       "paper", "main", "article", "articulo", "artículo", "fulltext"};
+    static const QSet<QString> generic{"document",   "documento", "doc",      "docs",      "file",    "archivo",  "scan",       "scanned",
+                                       "escaneo",    "escaneado", "untitled", "sintitulo", "pdf",     "download", "downloaded", "descarga",
+                                       "descargado", "image",     "img",      "new",       "nuevo",   "copy",     "copia",      "paper",
+                                       "main",       "article",   "articulo", "artículo",  "fulltext"};
     QString letters;
     for (const QChar c : stem)
         if (c.isLetter())
@@ -278,80 +284,123 @@ QString safe(const QString &name) {
     return stem.isEmpty() ? QString() : stem + ".pdf";
 }
 
+namespace {
+
+struct Facts {
+    const Paper &paper;
+    BibEntry entry;
+    QString stem;
+    QString name;
+    QString date;
+    Folder folder;
+    bool guessedYear = false;
+    int copy = 1;
+
+    QString cited(const QString &one, const QString &other = {}) const {
+        const QString value = entry.value(one);
+        return Bibtex::plain(value.isEmpty() && !other.isEmpty() ? entry.value(other) : value);
+    }
+
+    QString known(const QString &own, const QString &cited) const {
+        return (paper.edited && !own.isEmpty()) || cited.isEmpty() ? own : cited;
+    }
+
+    QString value(const QString &field) const {
+        using Read = QString (*)(const Facts &);
+        static const QHash<QString, Read> reads{
+            {"title", [](const Facts &f) { return f.known(f.paper.title, f.cited("title")); }},
+            {"author", [](const Facts &f) { return f.known(f.paper.author, f.cited("author", "editor")); }},
+            {"journal", [](const Facts &f) { return f.cited("journal", "journaltitle"); }},
+            {"publisher", [](const Facts &f) { return f.cited("publisher"); }},
+            {"folder", [](const Facts &f) { return f.folder.name; }},
+            {"stem", [](const Facts &f) { return f.stem; }},
+            {"name", [](const Facts &f) { return f.name; }},
+            {"counter", [](const Facts &f) { return f.copy > 1 ? QString::number(f.copy) : QString(); }},
+            {"date", [](const Facts &f) { return f.date; }},
+            {"year", [](const Facts &f) { return f.date.left(4); }},
+        };
+        const Read read = reads.value(field);
+        const QString found = read ? read(*this) : QString();
+        return field == "title" && found.isEmpty() ? name : found;
+    }
+};
+
+void settleDate(Facts &facts, const NameStyle &style) {
+    const QString printed = facts.paper.year ? QString::number(facts.paper.year) : QString();
+    const QString year = facts.known(facts.paper.edited ? printed : QString(), facts.cited("year", "date").left(4));
+    if (!year.isEmpty()) {
+        facts.date = facts.date.startsWith(year) ? facts.date : year;
+        return;
+    }
+    if (facts.date.isEmpty() && style.folderDate)
+        facts.date = facts.folder.date;
+    if (!facts.date.isEmpty())
+        return;
+    if (style.metadataDate && !printed.isEmpty())
+        facts.date = printed;
+    else if (style.fileDate)
+        facts.date = monthOf(facts.paper.modified);
+    facts.guessedYear = !facts.date.isEmpty();
+}
+
+Facts gather(const Paper &paper, const QString &bibtex, const NameStyle &style, int copy) {
+    const QString file = paper.fileName();
+    Facts facts{paper, {}, file.endsWith(".pdf", Qt::CaseInsensitive) ? file.chopped(4) : file, {}, {}, folderOf(paper), false, copy};
+    if (!bibtex.isEmpty())
+        facts.entry = Bibtex::parse(bibtex).value_or(BibEntry());
+    facts.name = withoutDate(facts.stem, &facts.date);
+    if (Naming::saysNothing(facts.name) && !facts.folder.name.isEmpty())
+        facts.name = facts.name.isEmpty() ? facts.folder.name : facts.folder.name + '-' + facts.name;
+    settleDate(facts, style);
+    return facts;
+}
+
+QString lettered(const QString &value, const QString &letters) {
+    if (letters == "lower")
+        return value.toLower();
+    if (letters == "upper")
+        return value.toUpper();
+    return letters == "titlecase" ? titleCase(value) : value;
+}
+
+QString dressed(const Field &field, const QString &value, const NameStyle &style) {
+    QString out = tidy(shortened(field, value), style);
+    if (style.noArticles && (field.name == "title" || field.name == "name"))
+        out = withoutArticles(out);
+    return clip(lettered(out, field.letters), field.most);
+}
+
+QString numbered(const QString &name, const NameStyle &style, int copy) {
+    const QString tail = (style.separator == "underscore" ? '_' : '-') + QString::number(copy);
+    return clip(clipBytes(name, longestStem - tail.size()), style.longest > tail.size() ? style.longest - tail.size() : 0) + tail;
+}
+
+} // namespace
+
 NewName propose(const Paper &paper, const QString &bibtex, const NameStyle &style, int copy) {
     NewName out;
     out.path = paper.path;
-    const BibEntry entry = bibtex.isEmpty() ? BibEntry() : Bibtex::parse(bibtex).value_or(BibEntry());
-    const auto cited = [&](const QString &one, const QString &other = {}) {
-        const QString value = entry.value(one);
-        return Bibtex::plain(value.isEmpty() && !other.isEmpty() ? entry.value(other) : value);
-    };
-    const auto known = [&](const QString &own, const QString &cited) { return (paper.edited && !own.isEmpty()) || cited.isEmpty() ? own : cited; };
-    const QString stem = paper.fileName().endsWith(".pdf", Qt::CaseInsensitive) ? paper.fileName().chopped(4) : paper.fileName();
-    QString date;
-    QString name = withoutDate(stem, &date);
-    const Folder folder = folderOf(paper);
-    if (Naming::saysNothing(name) && !folder.name.isEmpty())
-        name = name.isEmpty() ? folder.name : folder.name + '-' + name;
-
-    const QString year = known(paper.edited && paper.year ? QString::number(paper.year) : QString(), cited("year", "date").left(4));
-    if (!year.isEmpty()) {
-        date = date.startsWith(year) ? date : year;
-    } else if (date.isEmpty() && style.folderDate) {
-        date = folder.date;
-    }
-    if (date.isEmpty() && ((style.metadataDate && paper.year) || style.fileDate)) {
-        date = style.metadataDate && paper.year ? QString::number(paper.year) : monthOf(paper.modified);
-        out.guessedYear = true;
-    }
-
+    const Facts facts = gather(paper, bibtex, style, copy);
     QList<Piece> pieces = read(style.pattern);
-    bool dated = false;
-    bool counted = false;
+    QSet<QString> used;
     bool anything = false;
     for (Piece &piece : pieces) {
         if (!piece.field)
             continue;
-        const Field &field = *piece.field;
-        QString value;
-        if (field.name == "title")
-            value = known(paper.title, cited("title"));
-        else if (field.name == "author")
-            value = known(paper.author, cited("author", "editor"));
-        else if (field.name == "journal")
-            value = cited("journal", "journaltitle");
-        else if (field.name == "publisher")
-            value = cited("publisher");
-        else if (field.name == "folder")
-            value = folder.name;
-        else if (field.name == "stem")
-            value = stem;
-        else if (field.name == "counter")
-            value = copy > 1 ? QString::number(copy) : QString();
-        else if (field.name == "date" || field.name == "year")
-            value = field.name == "year" ? date.left(4) : date;
-        if (field.name == "name" || (field.name == "title" && value.isEmpty()))
-            value = name;
-        dated = dated || field.name == "date" || field.name == "year";
-        counted = counted || field.name == "counter";
-        value = tidy(shortened(field, value), style);
-        if (style.noArticles && (field.name == "title" || field.name == "name"))
-            value = withoutArticles(value);
-        value = field.letters == "lower" ? value.toLower() : field.letters == "upper" ? value.toUpper() : field.letters == "titlecase" ? titleCase(value) : value;
-        piece.text = clip(value, field.most);
-        anything = anything || (field.name != "counter" && !piece.text.isEmpty());
-        if (piece.text.isEmpty() && field.name != "counter" && !out.missing.contains(field.name))
-            out.missing.append(field.name);
+        const QString name = piece.field->name;
+        used.insert(name);
+        piece.text = dressed(*piece.field, facts.value(name), style);
+        if (name == "counter")
+            continue;
+        anything = anything || !piece.text.isEmpty();
+        if (piece.text.isEmpty() && !out.missing.contains(name))
+            out.missing.append(name);
     }
-    out.guessedYear = out.guessedYear && dated;
+    out.guessedYear = facts.guessedYear && (used.contains("date") || used.contains("year"));
     if (!anything)
         return out;
-    QString made = clip(joined(pieces), style.longest);
-    if (copy > 1 && !counted) {
-        const QString tail = (style.separator == "underscore" ? '_' : '-') + QString::number(copy);
-        made = clip(clipBytes(made, longestStem - tail.size()), style.longest > tail.size() ? style.longest - tail.size() : 0) + tail;
-    }
-    out.to = safe(made);
+    const QString made = clip(joined(pieces), style.longest);
+    out.to = safe(copy > 1 && !used.contains("counter") ? numbered(made, style, copy) : made);
     return out;
 }
 
@@ -384,4 +433,4 @@ QList<NewName> plan(const QList<Paper> &papers, const QHash<QString, KeptEntry> 
     return out;
 }
 
-}
+} // namespace Naming

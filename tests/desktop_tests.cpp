@@ -8,15 +8,11 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "samples.h"
 #include "theme.h"
 #include "translator.h"
 
 namespace {
-
-bool write(const QString &path, const QByteArray &contents) {
-    QFile file(path);
-    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
-}
 
 int lines(const QString &path) {
     QFile file(path);
@@ -26,8 +22,7 @@ int lines(const QString &path) {
 // A hyprctl that answers with response.json beside it and counts its calls.
 QString fakeHyprctl(const QString &directory) {
     const QString command = directory + "/hyprctl";
-    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8()
-                       + "/response.json'\n");
+    write(command, "#!/bin/bash\necho >> '" + directory.toUtf8() + "/calls'\ncat '" + directory.toUtf8() + "/response.json'\n");
     QFile::setPermissions(command, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return command;
 }
@@ -160,12 +155,12 @@ private slots:
     void themeReadsThePalette() {
         QTemporaryDir dir;
         QVERIFY(QDir(dir.path()).mkpath("theme"));
-        QVERIFY(write(dir.path() + "/theme/colors.toml", "mode = \"light\"\n"
-                                                         "theme_type = \"dark\"\n"
-                                                         "accent = \"#112233\"\n"
-                                                         "bg = #fafafa # paper\n"
-                                                         "foreground = '#202020'\n"
-                                                         "color1 = \"#aa0000\"\n"));
+        write(dir.path() + "/theme/colors.toml", "mode = \"light\"\n"
+                                                 "theme_type = \"dark\"\n"
+                                                 "accent = \"#112233\"\n"
+                                                 "bg = #fafafa # paper\n"
+                                                 "foreground = '#202020'\n"
+                                                 "color1 = \"#aa0000\"\n");
 
         Theme theme(dir.path());
         QCOMPARE(theme.accent(), QColor("#112233"));
@@ -181,7 +176,7 @@ private slots:
         // the Theme also follows.
         QTemporaryDir dir, hypr;
         const QString command = fakeHyprctl(hypr.path());
-        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
+        write(hypr.filePath("response.json"), "{\"int\":4}");
         QLocalServer events;
         QVERIFY(events.listen(hypr.filePath("events.sock")));
 
@@ -192,7 +187,7 @@ private slots:
         QTRY_COMPARE(lines(hypr.filePath("calls")), 2);
         QTRY_COMPARE(theme.radius(), 4);
 
-        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":10}"));
+        write(hypr.filePath("response.json"), "{\"int\":10}");
         QTest::qWait(300);
         QCOMPARE(lines(hypr.filePath("calls")), 2);
         // Events arrive in pieces; only a whole configreloaded line counts.
@@ -208,11 +203,11 @@ private slots:
     void themeReachesHyprlandOnceItListens() {
         QTemporaryDir dir, hypr;
         const QString command = fakeHyprctl(hypr.path());
-        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":4}"));
+        write(hypr.filePath("response.json"), "{\"int\":4}");
         Theme theme(dir.path(), nullptr, command, hypr.filePath("events.sock"));
         QTRY_COMPARE(theme.radius(), 4);
 
-        QVERIFY(write(hypr.filePath("response.json"), "{\"int\":8}"));
+        write(hypr.filePath("response.json"), "{\"int\":8}");
         QLocalServer events;
         QVERIFY(events.listen(hypr.filePath("events.sock")));
         QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
@@ -228,9 +223,9 @@ private slots:
 
     void translatorFollowsTheLanguageFile() {
         QTemporaryDir dir;
-        QVERIFY(write(dir.path() + "/language", "pt-BR\n"));
-        QVERIFY(write(dir.path() + "/pt.json", R"({"Save": "Guardar", "Open": "Abrir"})"));
-        QVERIFY(write(dir.path() + "/pt-BR.json", R"({"Save": "Salvar"})"));
+        write(dir.path() + "/language", "pt-BR\n");
+        write(dir.path() + "/pt.json", R"({"Save": "Guardar", "Open": "Abrir"})");
+        write(dir.path() + "/pt-BR.json", R"({"Save": "Salvar"})");
 
         Translator translator(dir.path() + "/language", dir.path());
         QCOMPARE(translator.language(), QString("pt-BR"));
@@ -242,19 +237,19 @@ private slots:
     void translatorSeesAFirstPick() {
         // Before the first pick there is no ~/.config/omarchy to watch.
         QTemporaryDir dir;
-        QVERIFY(write(dir.path() + "/da.json", R"({"Save": "Gem"})"));
+        write(dir.path() + "/da.json", R"({"Save": "Gem"})");
         Translator translator(dir.path() + "/omarchy/language", dir.path());
         QVERIFY(QDir(dir.path()).mkpath("omarchy"));
-        QVERIFY(write(dir.path() + "/omarchy/language", "da\n"));
+        write(dir.path() + "/omarchy/language", "da\n");
         QTRY_COMPARE(translator.translate("Main", "Save"), QString("Gem"));
     }
 
     void translatorPicksPluralForms() {
         QTemporaryDir dir;
-        QVERIFY(write(dir.path() + "/language", "ru\n"));
-        QVERIFY(write(dir.path() + "/en.json", R"({"%n clips": {"one": "%n clip", "other": "%n clips"},
-                                                   "%n files": {"one": "%n file", "other": "%n files"}})"));
-        QVERIFY(write(dir.path() + "/ru.json", R"({"%n clips": {"one": "%n клип", "few": "%n клипа", "many": "%n клипов", "other": "%n клипа"}})"));
+        write(dir.path() + "/language", "ru\n");
+        write(dir.path() + "/en.json", R"({"%n clips": {"one": "%n clip", "other": "%n clips"},
+                                                   "%n files": {"one": "%n file", "other": "%n files"}})");
+        write(dir.path() + "/ru.json", R"({"%n clips": {"one": "%n клип", "few": "%n клипа", "many": "%n клипов", "other": "%n клипа"}})");
 
         Translator translator(dir.path() + "/language", dir.path());
         QCOMPARE(translator.translate("Main", "%n clips", nullptr, 21), QString("%n клип"));
@@ -276,8 +271,8 @@ private slots:
             const QJsonValue value = english.value(it.key());
             if (value.isUndefined())
                 problems << "missing from en.json: " + it.key();
-            else if (it.value() && (value.toObject().keys() != QStringList{"one", "other"}
-                                    || value.toObject().value("other").toString() != it.key()))
+            else if (it.value() &&
+                     (value.toObject().keys() != QStringList{"one", "other"} || value.toObject().value("other").toString() != it.key()))
                 problems << "counted, so needs its one and other forms: " + it.key();
             else if (!it.value() && value.toString() != it.key())
                 problems << "should be itself: " + it.key();

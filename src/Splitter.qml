@@ -11,12 +11,15 @@ MouseArea {
     z: 5
     cursorShape: Qt.SplitHCursor
     preventStealing: true
-    onPressed: mouse => { from = mapToItem(null, mouse.x, 0).x; started = backend.settings[key] }
+    onPressed: mouse => {
+        from = mapToItem(null, mouse.x, 0).x;
+        started = backend.settings[key];
+    }
     onPositionChanged: mouse => {
         if (!pressed)
-            return
-        const moved = mapToItem(null, mouse.x, 0).x - from
-        const away = fromRight !== (Qt.application.layoutDirection === Qt.RightToLeft)
-        backend.settings[key] = Math.round(started + (away ? -moved : moved))
+            return;
+        const moved = mapToItem(null, mouse.x, 0).x - from;
+        const away = fromRight !== win.rightToLeft;
+        backend.settings[key] = Math.round(started + (away ? -moved : moved));
     }
 }

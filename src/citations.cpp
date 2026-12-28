@@ -23,19 +23,28 @@ QVariant Citations::data(const QModelIndex &index, int role) const {
         return {};
     const Citation &citation = m_list[index.row()];
     switch (role) {
-    case Path: return citation.path;
-    case Title: return citation.title;
-    case Key: return citation.key;
-    case Text: return citation.text;
-    case Missing: return citation.missing;
-    case Parsed: return citation.parsed;
-    case Kept: return citation.kept;
-    default: return {};
+    case Path:
+        return citation.path;
+    case Title:
+        return citation.title;
+    case Key:
+        return citation.key;
+    case Text:
+        return citation.text;
+    case Missing:
+        return citation.missing;
+    case Parsed:
+        return citation.parsed;
+    case Kept:
+        return citation.kept;
+    default:
+        return {};
     }
 }
 
 int Citations::incomplete() const {
-    return int(std::count_if(m_list.begin(), m_list.end(), [](const Citation &citation) { return !citation.parsed || !citation.missing.isEmpty(); }));
+    return int(std::count_if(m_list.begin(), m_list.end(),
+                             [](const Citation &citation) { return !citation.parsed || !citation.missing.isEmpty(); }));
 }
 
 Paper Citations::paperAt(const QString &path) const {
@@ -54,13 +63,17 @@ QVariantMap Citations::of(const QString &path) {
     const KeptEntry kept = m_library.bibtex(path);
     const BibStyle style = BibStyle::from(m_settings);
     const QString made = Bibtex::write(Bibtex::draft(paperAt(path), style), style);
-    return {{"text", kept.text.isEmpty() ? made : kept.text}, {"made", made}, {"kept", !kept.text.isEmpty()}, {"origin", kept.origin},
+    return {{"text", kept.text.isEmpty() ? made : kept.text},
+            {"made", made},
+            {"kept", !kept.text.isEmpty()},
+            {"origin", kept.origin},
             {"updated", QLocale().toString(kept.updated.toLocalTime(), QLocale::ShortFormat)}};
 }
 
 QVariantMap Citations::judge(const QString &text) const {
     const auto entry = Bibtex::parse(text);
-    return {{"parsed", entry.has_value()}, {"key", entry ? entry->key : QString()},
+    return {{"parsed", entry.has_value()},
+            {"key", entry ? entry->key : QString()},
             {"missing", entry ? Bibtex::missing(*entry, m_settings.value("bibStandard").toString()) : QStringList()}};
 }
 
@@ -120,66 +133,70 @@ void Citations::setWorking(bool on) {
     emit workingChanged();
 }
 
-void Citations::find(const QString &path, const QString &text, const std::function<void(const QString &, const QString &, const QStringList &)> &then) {
+void Citations::find(const QString &path, const QString &text,
+                     const std::function<void(const QString &, const QString &, const QStringList &)> &then) {
     m_read(path, 6, 40000, [this, path, text, then, serial = m_serial](const QString &opening) {
         if (serial != m_serial)
             return;
         const Paper paper = paperAt(path);
         const BibEntry base = entryOf(path, text);
-        m_lookup.ask({paper.title.isEmpty() ? base.value("title") : paper.title, paper.author, opening}, [this, path, base, then](const Lookup::Found &found) {
-            if (!found.error.isEmpty()) {
-                emit message(found.error);
-                stop();
-                return;
-            }
-            if (found.source.isEmpty()) {
-                then({}, {}, {});
-                return;
-            }
-            QStringList changed;
-            const BibEntry merged = Lookup::merge(base, found.entry, !m_library.bibtex(path).text.isEmpty(), &changed);
-            then(Bibtex::write(merged, BibStyle::from(m_settings)), found.source, changed);
-        });
+        m_lookup.ask({paper.title.isEmpty() ? base.value("title") : paper.title, paper.author, opening},
+                     [this, path, base, then](const Lookup::Found &found) {
+                         if (!found.error.isEmpty()) {
+                             emit message(found.error);
+                             stop();
+                             return;
+                         }
+                         if (found.source.isEmpty()) {
+                             then({}, {}, {});
+                             return;
+                         }
+                         QStringList changed;
+                         const BibEntry merged = Lookup::merge(base, found.entry, !m_library.bibtex(path).text.isEmpty(), &changed);
+                         then(Bibtex::write(merged, BibStyle::from(m_settings)), found.source, changed);
+                     });
     });
 }
 
-void Citations::consult(const QString &path, const QString &text, const std::function<void(const QString &, const QString &, const QStringList &)> &then) {
-    m_ask(path, 3, 4000,
-          "You correct BibTeX entries. You are given one entry and the opening text of the document it describes. Reply with one BibTeX entry and "
-          "nothing else: no explanation, no code fence. Only use what the entry already says or what the document text supports. If you cannot tell "
-          "what a field should be, leave it out. Never invent a DOI, an ISBN, a publisher, a journal, or a page range. Keep the citation key exactly "
-          "as it is. Fix the entry type if the document is plainly something else. Write authors as \"Last, First and Last, First\". Brace-protect "
-          "capitals that must survive lowercasing, like {LaTeX} or {NASA}. Use a double dash in page ranges.",
-          [this, name = QFileInfo(path).fileName(), text](const QString &opening) {
-              m_asking = true;
-              return "File name: " + name + "\n\nCurrent entry:\n" + text + "\n\nOpening text of the document:\n" + opening;
-          },
-          [this, path, text, then, serial = m_serial](const QString &answer) {
-              const bool asked = std::exchange(m_asking, false);
-              if (serial != m_serial)
-                  return;
-              if (asked && answer.isEmpty()) {
-                  stop();
-                  return;
-              }
-              const BibEntry base = entryOf(path, text);
-              auto better = Bibtex::parse(Bibtex::extract(answer));
-              if (!better) {
-                  then({}, {}, {});
-                  return;
-              }
-              better->key = base.key;
-              QStringList changed;
-              if (better->type != base.type)
-                  changed.append("type");
-              for (const BibField &field : std::as_const(better->fields))
-                  if (field.value != base.value(field.name))
-                      changed.append(field.name);
-              for (const BibField &field : base.fields)
-                  if (better->value(field.name).isEmpty())
-                      changed.append(field.name);
-              then(Bibtex::write(*better, BibStyle::from(m_settings)), "the model", changed);
-          });
+void Citations::consult(const QString &path, const QString &text,
+                        const std::function<void(const QString &, const QString &, const QStringList &)> &then) {
+    m_ask(
+        path, 3, 4000,
+        "You correct BibTeX entries. You are given one entry and the opening text of the document it describes. Reply with one BibTeX entry and "
+        "nothing else: no explanation, no code fence. Only use what the entry already says or what the document text supports. If you cannot tell "
+        "what a field should be, leave it out. Never invent a DOI, an ISBN, a publisher, a journal, or a page range. Keep the citation key exactly "
+        "as it is. Fix the entry type if the document is plainly something else. Write authors as \"Last, First and Last, First\". Brace-protect "
+        "capitals that must survive lowercasing, like {LaTeX} or {NASA}. Use a double dash in page ranges.",
+        [this, name = QFileInfo(path).fileName(), text](const QString &opening) {
+            m_asking = true;
+            return "File name: " + name + "\n\nCurrent entry:\n" + text + "\n\nOpening text of the document:\n" + opening;
+        },
+        [this, path, text, then, serial = m_serial](const QString &answer) {
+            const bool asked = std::exchange(m_asking, false);
+            if (serial != m_serial)
+                return;
+            if (asked && answer.isEmpty()) {
+                stop();
+                return;
+            }
+            const BibEntry base = entryOf(path, text);
+            auto better = Bibtex::parse(Bibtex::extract(answer));
+            if (!better) {
+                then({}, {}, {});
+                return;
+            }
+            better->key = base.key;
+            QStringList changed;
+            if (better->type != base.type)
+                changed.append("type");
+            for (const BibField &field : std::as_const(better->fields))
+                if (field.value != base.value(field.name))
+                    changed.append(field.name);
+            for (const BibField &field : base.fields)
+                if (better->value(field.name).isEmpty())
+                    changed.append(field.name);
+            then(Bibtex::write(*better, BibStyle::from(m_settings)), "the model", changed);
+        });
 }
 
 void Citations::lookUp(const QString &path, const QString &text) {

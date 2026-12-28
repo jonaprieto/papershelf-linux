@@ -14,7 +14,7 @@ QString first(const QJsonValue &value) { return (value.isArray() ? value.toArray
 
 QString names(const QJsonValue &people) {
     QStringList out;
-    for (const QJsonValue &person : people.toArray()) {
+    for (const QJsonValue person : people.toArray()) {
         const QString family = Bibtex::escape(person["family"].toString().simplified());
         const QString given = Bibtex::escape(person["given"].toString().simplified());
         const QString whole = person[person["literal"].isString() ? "literal" : "name"].toString().simplified();
@@ -48,7 +48,7 @@ QNetworkRequest request(const QUrl &url) {
 
 constexpr qint64 largestReply = 4000000;
 
-}
+} // namespace
 
 QStringList Lookup::dois(const QString &text) {
     static const QRegularExpression shape("\\b10\\.\\d{4,9}/[-._;()/:A-Za-z0-9]+");
@@ -65,7 +65,8 @@ QStringList Lookup::dois(const QString &text) {
 }
 
 QString Lookup::arxivId(const QString &text) {
-    static const QRegularExpression shape("arXiv:\\s*(\\d{4}\\.\\d{4,5}|[a-z-]+(?:\\.[A-Z]{2})?/\\d{7})", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression shape("arXiv:\\s*(\\d{4}\\.\\d{4,5}|[a-z-]+(?:\\.[A-Z]{2})?/\\d{7})",
+                                          QRegularExpression::CaseInsensitiveOption);
     return shape.match(text).captured(1);
 }
 
@@ -87,11 +88,23 @@ QStringList Lookup::isbns(const QString &text) {
 }
 
 BibEntry Lookup::fromCsl(const QJsonObject &work) {
-    static const QHash<QString, QString> kinds{
-        {"article-journal", "article"}, {"journal-article", "article"}, {"article-magazine", "article"}, {"paper-conference", "inproceedings"},
-        {"proceedings-article", "inproceedings"}, {"chapter", "incollection"}, {"book-chapter", "incollection"}, {"book-section", "incollection"},
-        {"book", "book"}, {"monograph", "book"}, {"edited-book", "book"}, {"reference-book", "book"}, {"proceedings", "book"}, {"report", "report"},
-        {"thesis", "thesis"}, {"dissertation", "thesis"}, {"webpage", "online"}};
+    static const QHash<QString, QString> kinds{{"article-journal", "article"},
+                                               {"journal-article", "article"},
+                                               {"article-magazine", "article"},
+                                               {"paper-conference", "inproceedings"},
+                                               {"proceedings-article", "inproceedings"},
+                                               {"chapter", "incollection"},
+                                               {"book-chapter", "incollection"},
+                                               {"book-section", "incollection"},
+                                               {"book", "book"},
+                                               {"monograph", "book"},
+                                               {"edited-book", "book"},
+                                               {"reference-book", "book"},
+                                               {"proceedings", "book"},
+                                               {"report", "report"},
+                                               {"thesis", "thesis"},
+                                               {"dissertation", "thesis"},
+                                               {"webpage", "online"}};
     BibEntry entry;
     entry.type = kinds.value(work["type"].toString(), "misc");
     const QJsonValue containers = work["container-title"];
@@ -105,13 +118,16 @@ BibEntry Lookup::fromCsl(const QJsonObject &work) {
     const QJsonValue issued = work["published"].isObject() ? work["published"] : work["issued"];
     if (const int year = issued["date-parts"][0][0].toInt(); year > 0)
         entry.set("year", QString::number(year));
-    entry.set(entry.type == "article" ? "journal" : "booktitle", entry.type == "book" || entry.type == "misc" || entry.type == "report" || entry.type == "thesis" ? QString() : Bibtex::escape(container));
+    entry.set(entry.type == "article" ? "journal" : "booktitle",
+              entry.type == "book" || entry.type == "misc" || entry.type == "report" || entry.type == "thesis" ? QString()
+                                                                                                               : Bibtex::escape(container));
     entry.set("series", Bibtex::escape(series));
     entry.set("volume", work["volume"].toString());
     entry.set("number", work["issue"].toString());
     entry.set("pages", work["page"].toString());
     const QString publisher = Bibtex::escape(work["publisher"].toString());
-    entry.set(entry.type == "report" || entry.type == "thesis" ? "institution" : "publisher", entry.type == "article" ? QString() : publisher);
+    entry.set(entry.type == "report" || entry.type == "thesis" ? "institution" : "publisher",
+              entry.type == "article" ? QString() : publisher);
     entry.set("isbn", entry.type == "article" ? QString() : first(work["ISBN"]));
     const QString doi = work["DOI"].toString();
     entry.set("doi", doi);
@@ -129,7 +145,7 @@ QList<BibEntry> Lookup::readDoi(const QByteArray &body) { return {fromCsl(QJsonD
 
 QList<BibEntry> Lookup::readSearch(const QByteArray &body) {
     QList<BibEntry> out;
-    for (const QJsonValue &item : QJsonDocument::fromJson(body)["message"]["items"].toArray())
+    for (const QJsonValue item : QJsonDocument::fromJson(body)["message"]["items"].toArray())
         out.append(fromCsl(item.toObject()));
     return out;
 }
@@ -180,7 +196,7 @@ QList<BibEntry> Lookup::readBook(const QByteArray &body) {
         const QJsonValue book = it.value();
         BibEntry entry{"book", {}, {}};
         QStringList authors;
-        for (const QJsonValue &author : book["authors"].toArray())
+        for (const QJsonValue author : book["authors"].toArray())
             authors.append(Bibtex::escape(Bibtex::familyFirst(author["name"].toString())));
         static const QRegularExpression year("\\b(1[4-9]\\d\\d|20\\d\\d)\\b");
         entry.set("title", Bibtex::escape(book["title"].toString()));
@@ -243,9 +259,15 @@ void Lookup::ask(const Paper &paper, const std::function<void(const Found &)> &t
     if (const QString id = arxivId(paper.text); !id.isEmpty())
         m_steps.append({"arXiv", ask("https://export.arxiv.org/api/query", {{"id_list", id}}), &Lookup::readArxiv});
     for (const QString &isbn : isbns(paper.text))
-        m_steps.append({"Open Library", ask("https://openlibrary.org/api/books", {{"bibkeys", "ISBN:" + isbn}, {"format", "json"}, {"jscmd", "data"}}), &Lookup::readBook});
+        m_steps.append({"Open Library",
+                        ask("https://openlibrary.org/api/books", {{"bibkeys", "ISBN:" + isbn}, {"format", "json"}, {"jscmd", "data"}}),
+                        &Lookup::readBook});
     if (!paper.title.isEmpty())
-        m_steps.append({"Crossref", ask("https://api.crossref.org/works", {{"query.bibliographic", (paper.title + ' ' + Bibtex::people(paper.author).value(0)).left(300)}, {"rows", "5"}}), &Lookup::readSearch});
+        m_steps.append(
+            {"Crossref",
+             ask("https://api.crossref.org/works",
+                 {{"query.bibliographic", (paper.title + ' ' + Bibtex::people(paper.author).value(0)).left(300)}, {"rows", "5"}}),
+             &Lookup::readSearch});
     next();
 }
 
@@ -320,6 +342,7 @@ void Lookup::fetch(const QNetworkRequest &request, const std::function<void(cons
     });
     connect(reply, &QNetworkReply::finished, this, [reply, then] {
         reply->deleteLater();
-        then({reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), reply->readAll(), std::max(5, reply->rawHeader("Retry-After").toInt())});
+        then({reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), reply->readAll(),
+              std::max(5, reply->rawHeader("Retry-After").toInt())});
     });
 }

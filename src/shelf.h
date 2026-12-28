@@ -38,7 +38,26 @@ class Shelf : public QAbstractListModel {
     Q_PROPERTY(bool inText READ inText NOTIFY filterChanged)
 
 public:
-    enum Role { Path = Qt::UserRole + 1, Title, Author, Year, Pages, Size, Folder, FileName, Modified, Page, Opened, Locked, Unreadable, Stamp, Snippet, HitPage, HitWords, Tags };
+    enum Role {
+        Path = Qt::UserRole + 1,
+        Title,
+        Author,
+        Year,
+        Pages,
+        Size,
+        Folder,
+        FileName,
+        Modified,
+        Page,
+        Opened,
+        Locked,
+        Unreadable,
+        Stamp,
+        Snippet,
+        HitPage,
+        HitWords,
+        Tags
+    };
 
     explicit Shelf(QObject *parent = nullptr);
     static QString haystack(const Paper &paper);

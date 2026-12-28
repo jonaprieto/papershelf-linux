@@ -19,14 +19,12 @@ class Translator : public QTranslator {
     Q_PROPERTY(QString language READ language NOTIFY changed)
 
 public:
-    explicit Translator(const QString &languageFile = {}, const QString &catalogDirectory = ":/i18n",
-                        QObject *parent = nullptr);
+    explicit Translator(const QString &languageFile = {}, const QString &catalogDirectory = ":/i18n", QObject *parent = nullptr);
     ~Translator() override;
 
     QString language() const;
     bool isEmpty() const override;
-    QString translate(const char *context, const char *sourceText, const char *disambiguation = nullptr,
-                      int n = -1) const override;
+    QString translate(const char *context, const char *sourceText, const char *disambiguation = nullptr, int n = -1) const override;
 
     static QString readLanguage(const QString &path);
     static QString pluralCategory(const QString &language, long long count);

@@ -7,7 +7,7 @@ Rectangle {
     property bool onMark: false
     property bool above: false
     property string currentStyle: ""
-    property Item pointed: null
+    property var pointed: null
     readonly property string hintText: pointed ? pointed.hint : ""
     signal noteWanted
     signal askWanted
@@ -19,8 +19,14 @@ Rectangle {
     color: theme.background
     border.color: theme.line
 
-    onVisibleChanged: if (!visible) pointed = null
-    function point(button, on) { if (on) pointed = button; else if (pointed === button) pointed = null }
+    onVisibleChanged: if (!visible)
+        pointed = null
+    function point(button, on) {
+        if (on)
+            pointed = button;
+        else if (pointed === button)
+            pointed = null;
+    }
 
     component BarBtn: IconBtn {
         readonly property string hint: tip
@@ -39,11 +45,33 @@ Rectangle {
         height: 27
         radius: Math.min(6, theme.radius)
         color: theme.foreground
-        Rectangle { id: dot; visible: bar.pointed !== null && bar.pointed.shade.a > 0; x: 9; anchors.verticalCenter: parent.verticalCenter; width: 11; height: 11; radius: 5.5; color: bar.pointed ? bar.pointed.shade : "transparent" }
-        Label { id: said; objectName: "markHint"; x: dot.visible ? 26 : 9; anchors.verticalCenter: parent.verticalCenter; text: bar.hintText; color: theme.background; font.pixelSize: 12; font.bold: true }
+        Rectangle {
+            id: dot
+            visible: bar.pointed !== null && bar.pointed.shade.a > 0
+            x: 9
+            anchors.verticalCenter: parent.verticalCenter
+            width: 11
+            height: 11
+            radius: 5.5
+            color: bar.pointed ? bar.pointed.shade : "transparent"
+        }
+        Label {
+            id: said
+            objectName: "markHint"
+            x: dot.visible ? 26 : 9
+            anchors.verticalCenter: parent.verticalCenter
+            text: bar.hintText
+            color: theme.background
+            font.pixelSize: Look.text
+            font.bold: true
+        }
     }
 
-    MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.ArrowCursor }
+    MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.ArrowCursor
+    }
 
     Row {
         id: row
@@ -71,7 +99,14 @@ Rectangle {
                         color: swatch.modelData.colour
                         border.width: swatch.hovered || bar.currentStyle === swatch.modelData.id ? 2 : 0
                         border.color: theme.foreground
-                        Label { anchors.centerIn: parent; visible: swatch.index < 9; text: swatch.index + 1; font.pixelSize: 10; color: "#202020"; opacity: 0.7 }
+                        Label {
+                            anchors.centerIn: parent
+                            visible: swatch.index < 9
+                            text: swatch.index + 1
+                            font.pixelSize: Look.tiny
+                            color: Look.inkOnMark
+                            opacity: Look.soft
+                        }
                     }
                 }
                 readonly property string hint: modelData.meaning !== "" ? modelData.meaning : qsTr("No meaning yet")
@@ -79,12 +114,45 @@ Rectangle {
                 onHoveredChanged: bar.point(this, hovered)
             }
         }
-        BarBtn { glyph: "plus"; size: 14; tip: qsTr("Change the highlighters"); onClicked: bar.stylesWanted() }
-        Rectangle { width: 1; height: 20; color: theme.line; anchors.verticalCenter: parent.verticalCenter }
-        BarBtn { glyph: "notes"; tip: qsTr("Write a note"); onClicked: bar.noteWanted() }
-        BarBtn { glyph: "bookmark"; chosen: bar.doc !== null && backend.bookmarks.some(mark => mark.page === bar.doc.page); tip: chosen ? qsTr("Remove the bookmark") : qsTr("Bookmark this page"); onClicked: backend.toggleBookmark() }
-        BarBtn { glyph: "copy"; tip: qsTr("Copy the text"); onClicked: win.run("copyText") }
-        BarBtn { glyph: "spark"; visible: backend.settings.aiEnabled; tip: qsTr("Ask AI"); onClicked: bar.askWanted() }
-        BarBtn { glyph: "trash"; visible: bar.onMark; tip: qsTr("Delete this mark"); onClicked: bar.doc.deleteMark(bar.doc.selectedMark) }
+        BarBtn {
+            glyph: "plus"
+            size: 14
+            tip: qsTr("Change the highlighters")
+            onClicked: bar.stylesWanted()
+        }
+        Rectangle {
+            width: 1
+            height: 20
+            color: theme.line
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        BarBtn {
+            glyph: "notes"
+            tip: qsTr("Write a note")
+            onClicked: bar.noteWanted()
+        }
+        BarBtn {
+            glyph: "bookmark"
+            chosen: bar.doc !== null && backend.bookmarks.all.some(mark => mark.page === bar.doc.page)
+            tip: chosen ? qsTr("Remove the bookmark") : qsTr("Bookmark this page")
+            onClicked: backend.bookmarks.toggle()
+        }
+        BarBtn {
+            glyph: "copy"
+            tip: qsTr("Copy the text")
+            onClicked: win.run("copyText")
+        }
+        BarBtn {
+            glyph: "spark"
+            visible: backend.settings.aiEnabled
+            tip: qsTr("Ask AI")
+            onClicked: bar.askWanted()
+        }
+        BarBtn {
+            glyph: "trash"
+            visible: bar.onMark
+            tip: qsTr("Delete this mark")
+            onClicked: bar.doc.deleteMark(bar.doc.selectedMark)
+        }
     }
 }

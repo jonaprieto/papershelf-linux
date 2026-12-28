@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "highlighters.h"
+#include "notes.h"
 #include "pdf.h"
 #include "settings.h"
 
@@ -212,6 +213,11 @@ private:
         auto operator<=>(const Place &) const = default;
     };
 
+    void take(const DocumentFacts &facts);
+    void finishEdits(const QList<MarkEdit> &edits, const QList<Mark> &marks, int reason);
+    void addHits(int serial, const QList<FindHit> &hits, bool done);
+    static MarkEdit editOf(MarkEdit::Kind kind, const Mark &mark);
+    void writeThread(const Mark &mark, const Thread &thread);
     void perform(const QList<MarkEdit> &edits, int reason);
     void setMarks(const QList<Mark> &marks);
     void describeMarks();

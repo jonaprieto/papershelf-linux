@@ -17,7 +17,7 @@ AbstractButton {
     Accessible.name: tip
 
     background: Rectangle {
-        radius: Math.min(4, theme.radius)
+        radius: Look.corner
         color: theme.foreground
         opacity: control.down ? 0.18 : control.hovered ? 0.1 : control.chosen ? 0.07 : 0
     }

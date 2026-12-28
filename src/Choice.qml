@@ -23,9 +23,16 @@ Row {
             background: Rectangle {
                 color: option.on ? theme.accent : option.hovered ? theme.raised : theme.sunken
                 border.color: option.on ? theme.accent : theme.line
-                radius: Math.min(4, theme.radius)
+                radius: Look.corner
             }
-            contentItem: Label { id: label; text: option.modelData.text; font.pixelSize: 12; color: option.on ? theme.accentForeground : theme.foreground; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            contentItem: Label {
+                id: label
+                text: option.modelData.text
+                font.pixelSize: Look.text
+                color: option.on ? theme.accentForeground : theme.foreground
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
         }
     }
 }
