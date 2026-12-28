@@ -99,6 +99,30 @@ private slots:
         QCOMPARE(paper.year, 1843);
     }
 
+    void tagsAreSharedRenamedAndMerged() {
+        QTemporaryDir dir;
+        Library library(dir.filePath("l.sqlite"));
+        add(library, "/shelf/a.pdf");
+        add(library, "/shelf/b.pdf");
+        QVERIFY(library.changeTags("/shelf/a.pdf", {"Logic", " to   read ", "\"\""}, {}));
+        QVERIFY(library.changeTags("/shelf/b.pdf", {"logic", "sets"}, {}));
+        QCOMPARE(library.papers()[0].tags, (QStringList{"Logic", "to read"}));
+        QCOMPARE(library.tagsByPath()["/shelf/b.pdf"], (QStringList{"Logic", "sets"}));
+
+        QVERIFY(library.renameTag("sets", "Set theory"));
+        QVERIFY(library.renameTag("logic", "LOGIC"));
+        QCOMPARE(library.tagNames(), (QStringList{"LOGIC", "Set theory", "to read"}));
+        QVERIFY(library.renameTag("set theory", "logic"));
+        QCOMPARE(library.tagsByPath()["/shelf/b.pdf"], QStringList{"LOGIC"});
+        QVERIFY(!library.renameTag("gone", "x"));
+
+        QVERIFY(library.changeTags("/shelf/a.pdf", {}, {"TO READ", "never there"}));
+        QCOMPARE(library.tagNames(), (QStringList{"LOGIC", "to read"}));
+        QVERIFY(library.deleteTag("logic"));
+        QVERIFY(library.tagsByPath().isEmpty());
+        QCOMPARE(library.papers().size(), 2);
+    }
+
     void aFailedTransactionChangesNothing() {
         QTemporaryDir dir;
         Library library(dir.filePath("l.sqlite"));

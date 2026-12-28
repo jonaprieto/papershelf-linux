@@ -203,6 +203,7 @@ bool Library::transaction(const std::function<bool()> &work) {
 
 QList<Paper> Library::papers() {
     QList<Paper> out;
+    const QHash<QString, QStringList> tags = tagsByPath();
     Statement rows(*this, R"sql(
 SELECT f.path, f.root, f.byte_count, f.modified_ns, f.inode, f.page_count,
        coalesce(json_extract(d.document_info, '$.year'), f.year), f.locked, f.unreadable,
@@ -228,6 +229,7 @@ LEFT JOIN extracted_text t ON t.document_id = d.id)sql");
         paper.page = int(rows.number(13));
         paper.opened = seconds(rows.text(14));
         paper.indexed = rows.number(15);
+        paper.tags = tags.value(paper.path);
         out.append(paper);
     }
     return out;
@@ -455,4 +457,73 @@ bool Library::renameBookmark(qint64 id, const QString &label) {
 
 bool Library::removeBookmark(qint64 id) {
     return Statement(*this, "DELETE FROM bookmarks WHERE id = ?").bind(id).run();
+}
+
+QString Library::cleanTag(const QString &name) {
+    return QString(name).remove('"').simplified();
+}
+
+qint64 Library::tagId(const QString &name) {
+    Statement find(*this, "SELECT id FROM tags WHERE name = ?");
+    find.bind(cleanTag(name));
+    return find.next() ? find.number(0) : 0;
+}
+
+QStringList Library::tagNames() {
+    QStringList out;
+    Statement rows(*this, "SELECT name FROM tags ORDER BY name");
+    while (rows.next())
+        out.append(rows.text(0));
+    return out;
+}
+
+QHash<QString, QStringList> Library::tagsByPath() {
+    QHash<QString, QStringList> out;
+    Statement rows(*this, R"sql(SELECT l.path, t.name FROM document_tags d JOIN tags t ON t.id = d.tag_id
+JOIN locations l ON l.document_id = d.document_id ORDER BY t.name)sql");
+    while (rows.next())
+        out[rows.text(0)].append(rows.text(1));
+    return out;
+}
+
+bool Library::changeTags(const QString &path, const QStringList &add, const QStringList &remove) {
+    Paper paper;
+    paper.path = path;
+    return transaction([&] {
+        QString id = documentAt(path);
+        if (id.isEmpty())
+            id = ensureDocument(paper);
+        if (id.isEmpty())
+            return false;
+        for (const QString &wanted : add) {
+            const QString name = cleanTag(wanted);
+            if (!name.isEmpty()
+                && (!Statement(*this, "INSERT OR IGNORE INTO tags(name) VALUES(?)").bind(name).run()
+                    || !Statement(*this, "INSERT OR IGNORE INTO document_tags(document_id, tag_id) VALUES(?, ?)").bind(id).bind(tagId(name)).run()))
+                return false;
+        }
+        for (const QString &name : remove)
+            if (!Statement(*this, "DELETE FROM document_tags WHERE document_id = ? AND tag_id = ?").bind(id).bind(tagId(name)).run())
+                return false;
+        return true;
+    });
+}
+
+bool Library::renameTag(const QString &from, const QString &to) {
+    return transaction([&] {
+        const QString name = cleanTag(to);
+        const qint64 old = tagId(from);
+        const qint64 taken = tagId(name);
+        if (!old || name.isEmpty())
+            return false;
+        if (!taken || taken == old)
+            return Statement(*this, "UPDATE tags SET name = ? WHERE id = ?").bind(name).bind(old).run();
+        return Statement(*this, "INSERT OR IGNORE INTO document_tags(document_id, tag_id) SELECT document_id, ? FROM document_tags WHERE tag_id = ?")
+                   .bind(taken).bind(old).run()
+            && Statement(*this, "DELETE FROM tags WHERE id = ?").bind(old).run();
+    });
+}
+
+bool Library::deleteTag(const QString &name) {
+    return Statement(*this, "DELETE FROM tags WHERE id = ?").bind(tagId(name)).run();
 }

@@ -561,6 +561,50 @@ private slots:
         QCOMPARE(app.warnings, QStringList());
     }
 
+    void tagsAreAddedFilteredRenamedAndRemoved() {
+        App app;
+        app.papers();
+        app.start();
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QTRY_COMPARE(app.backend->stage(), "");
+        const QString path = app.at("grid")->property("currentIndex").toInt() >= 0 ? app.backend->shelf()->at(app.at("grid")->property("currentIndex").toInt())["path"].toString() : QString();
+
+        app.press('t');
+        QTRY_VERIFY(app.shown("tagPanel"));
+        app.type("to read");
+        app.press(Qt::Key_Return);
+        app.type("Logic");
+        app.press(Qt::Key_Return);
+        QCOMPARE(app.backend->shelf()->details(path)["tags"].toStringList(), (QStringList{"Logic", "to read"}));
+        app.press(Qt::Key_Return);
+        QTRY_VERIFY(!app.shown("tagPanel"));
+
+        auto *cloud = app.at("tagCloud");
+        QTRY_VERIFY(cloud->isVisible());
+        auto *pill = item(cloud, "tag Logic");
+        QVERIFY(pill);
+        QTest::qWait(200);
+        QTest::mouseClick(app.window, Qt::LeftButton, {}, pill->mapToScene({12, pill->height() / 2}).toPoint());
+        QTRY_COMPARE(app.backend->shelf()->count(), 1);
+        QCOMPARE(app.backend->shelf()->query(), "tag:\"Logic\"");
+        app.backend->shelf()->setQuery("");
+
+        app.press(Qt::Key_K, Qt::ControlModifier);
+        QTRY_VERIFY(app.shown("palette"));
+        app.type("#read");
+        QTRY_COMPARE(app.popup("paletteList")->property("count").toInt(), 1);
+        app.press(Qt::Key_Return);
+        QTRY_COMPARE(app.backend->shelf()->query(), "tag:\"to read\"");
+
+        app.backend->renameTag("to read", "Logic");
+        QCOMPARE(app.backend->shelf()->details(path)["tags"].toStringList(), QStringList{"Logic"});
+        QTRY_VERIFY(!app.shown("palette"));
+        app.backend->deleteTag("logic");
+        QTRY_VERIFY(!cloud->isVisible());
+        QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
+    }
+
     void anAnswerIsKeptAsAReply() {
         App app;
         app.papers();

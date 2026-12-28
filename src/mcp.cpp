@@ -132,6 +132,8 @@ QJsonObject describe(const Paper &paper) {
         row["author"] = paper.author;
     if (paper.year)
         row["year"] = paper.year;
+    if (!paper.tags.isEmpty())
+        row["tags"] = QJsonArray::fromStringList(paper.tags);
     if (paper.page)
         row["reading_page"] = paper.page;
     if (paper.locked)
@@ -150,16 +152,14 @@ QString oneLine(const Paper &paper) {
     return QStringLiteral("%1 (%2 pages)\n    %3").arg(facts.join(", ")).arg(paper.pages).arg(paper.path);
 }
 
-Target target(Context &context) {
-    const QString path = context.text("path");
-    const QString wanted = context.text("document_id");
+Target target(Context &context, const QList<Paper> &papers, const QString &path, const QString &wanted) {
     if (path.isEmpty() && wanted.isEmpty())
         throw ToolError{"give 'path' or 'document_id'"};
     const QString real = path.isEmpty() ? QString() : QFileInfo(path).canonicalFilePath();
     if (!path.isEmpty() && (!QFileInfo(path).isAbsolute() || !QFileInfo(real).isFile()))
         throw ToolError{QStringLiteral("no such file: %1").arg(path)};
     QList<Paper> found;
-    for (const Paper &paper : context.library.papers()) {
+    for (const Paper &paper : papers) {
         if (paper.path == real || (path.isEmpty() && (paper.documentId == wanted || paper.path == wanted))) {
             found = {paper};
             break;
@@ -181,6 +181,8 @@ Target target(Context &context) {
         throw ToolError{QStringLiteral("the file is no longer at %1; open PaperShelf so it can look again, or give its path").arg(found[0].path)};
     return {found[0].path, found[0].documentId, found[0]};
 }
+
+Target target(Context &context) { return target(context, context.library.papers(), context.text("path"), context.text("document_id")); }
 
 std::unique_ptr<Document> open(Context &context, const Target &target) {
     auto document = std::make_unique<Document>(target.path, target.id, context.settings, context.highlighters);
@@ -704,8 +706,70 @@ Output removeBookmark(Context &context) {
     return {QStringLiteral("Removed the bookmark on page %1.").arg(bookmark.page), {{"bookmark", bookmarkRow(bookmark)}}};
 }
 
+QList<Target> targets(Context &context) {
+    QList<Target> out;
+    const QList<Paper> papers = context.library.papers();
+    for (const QJsonValue &wanted : context.arguments["documents"].toArray()) {
+        const QString name = wanted.toString().trimmed();
+        const bool isPath = name.startsWith('/');
+        out.append(target(context, papers, isPath ? name : QString(), isPath ? QString() : name));
+    }
+    if (out.isEmpty())
+        throw ToolError{"'documents' needs at least one document_id or path"};
+    return out;
+}
+
+QStringList words(const Context &context, const char *key) {
+    QStringList out;
+    for (const QJsonValue &value : context.arguments[QLatin1String(key)].toArray())
+        if (const QString name = Library::cleanTag(value.toString()); !name.isEmpty())
+            out.append(name);
+    return out;
+}
+
+Output listTags(Context &context) {
+    QHash<QString, int> counts;
+    for (const Paper &paper : context.library.papers())
+        for (const QString &tag : paper.tags)
+            ++counts[tag];
+    QJsonArray rows;
+    QStringList lines;
+    for (const QString &name : context.library.tagNames()) {
+        rows.append(QJsonObject{{"name", name}, {"documents", counts.value(name)}});
+        lines.append(QStringLiteral("%1 (%2)").arg(name).arg(counts.value(name)));
+    }
+    return {lines.isEmpty() ? QStringLiteral("The library has no tags yet.") : lines.join('\n'), {{"tags", rows}}};
+}
+
+Output setTags(Context &context) {
+    const QStringList add = words(context, "add");
+    const QStringList remove = words(context, "remove");
+    if (add.isEmpty() && remove.isEmpty())
+        throw ToolError{"give 'add', 'remove', or both"};
+    const QList<Target> papers = targets(context);
+    const QHash<QString, QStringList> before = context.library.tagsByPath();
+    if (!context.library.transaction([&] {
+            return std::all_of(papers.begin(), papers.end(), [&](const Target &paper) { return context.library.changeTags(paper.path, add, remove); });
+        }))
+        throw ToolError{QStringLiteral("no tag was changed: %1").arg(context.library.error())};
+    const QHash<QString, QStringList> after = context.library.tagsByPath();
+    int added = 0;
+    int removed = 0;
+    QJsonArray rows;
+    for (const Target &paper : papers) {
+        const QStringList had = before.value(paper.path);
+        const QStringList has = after.value(paper.path);
+        added += int(std::count_if(has.begin(), has.end(), [&](const QString &tag) { return !had.contains(tag); }));
+        removed += int(std::count_if(had.begin(), had.end(), [&](const QString &tag) { return !has.contains(tag); }));
+        rows.append(QJsonObject{{"path", paper.path}, {"tags", QJsonArray::fromStringList(has)}});
+    }
+    context.tellWindow();
+    return {QStringLiteral("%1 documents: %2 tags added, %3 removed.").arg(papers.size()).arg(added).arg(removed),
+            {{"added", added}, {"removed", removed}, {"documents", rows}}};
+}
+
 const QList<Tool> &tools() {
-    const QString filter = "Terms: title:, author:, name:, folder:, year:>2019, pages:<30, size:>2mb, is:reading, text:<words inside>.";
+    const QString filter = "Terms: title:, author:, name:, folder:, tag:, year:>2019, pages:<30, size:>2mb, is:reading, text:<words inside>.";
     const QJsonObject inFolder{{"folder", typed("string", "Only papers under this folder of the library.")}};
     const QJsonObject author{{"author", typed("string", "Who signs it. The connected client's name by default.")}};
     const QJsonObject inScope{{"scope", oneOf({"library", "folder", "document"}, "Where the meaning holds. By default the document or folder given, else the library.")},
@@ -762,6 +826,15 @@ const QList<Tool> &tools() {
         {"add_highlighter", "Add a highlighter", "Add a colour and its meaning to the library's highlighters.",
          {{"color", typed("string", "Six-digit hex such as #9B59B6.")}, {"meaning", typed("string", "What the colour stands for.")}},
          {"color", "meaning"}, Tool::Writes, addHighlighter},
+        {"list_tags", "List tags", "Every tag in the library and how many papers carry it. For a tag's papers, give list_documents the query tag:\"name\".",
+         {}, {}, Tool::Reads, listTags},
+        {"set_tags", "Tag and untag papers",
+         "Add and remove tags on any number of papers in one call. A tag that is new is created; look at list_tags first and reuse what fits. "
+         "Either every paper is changed or none.",
+         {{"documents", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "document_ids or absolute paths."}}},
+          {"add", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "Tags to add."}}},
+          {"remove", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "string"}}}, {"description", "Tags to take off."}}}},
+         {"documents"}, Tool::Writes, setTags},
         {"list_bookmarks", "List bookmarks", "The bookmarks of one paper, by page.", whichDocument(), {}, Tool::Reads, listBookmarks},
         {"add_bookmark", "Bookmark a page", "Bookmark a page. A page that has one already keeps it.",
          with(whichDocument(), {{"page", typed("integer", "Page number, from 1.")}, {"label", typed("string", "A name for it.")}}), {"page"}, Tool::Writes, addBookmark},

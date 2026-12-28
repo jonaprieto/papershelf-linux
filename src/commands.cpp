@@ -93,6 +93,7 @@ QList<Commands::Command> Commands::table() {
         {"openSelected", library, "library", tr("Open the selected paper"), {"Return", "Enter"}, ""},
         {"clearFilters", library, "library", tr("Clear the search and the filters"), {}, "reset"},
         {"editDetails", library, "anywhere", tr("Edit the title, author and year"), {"E"}, "rename metadata identify ai"},
+        {"editTags", library, "anywhere", tr("Tag this paper"), {"T"}, "label keyword category"},
         {"showInFiles", library, "anywhere", tr("Show in the file manager"), {"Ctrl+Shift+R"}, "folder reveal location"},
         {"copyPath", library, "anywhere", tr("Copy the paper's path"), {}, "file location"},
         {"copyName", library, "anywhere", tr("Copy the paper's file name"), {}, ""},

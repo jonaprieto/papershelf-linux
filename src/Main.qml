@@ -20,7 +20,7 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property bool reading: backend.current !== null
-    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || meanings.visible || question.visible
+    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || meanings.visible || question.visible
     readonly property bool typing: activeFocusItem !== null && activeFocusItem["cursorPosition"] !== undefined && activeFocusItem["readOnly"] !== true
     readonly property alias reader: readerPane
     readonly property QtObject paper: backend.current
@@ -37,6 +37,18 @@ ApplicationWindow {
     function say(text) { toast.show(text) }
     function openSettings(pane) { if (pane) settingsPanel.pane = pane; settingsPanel.open() }
     function editDetails(path) { if (path) detailsPanel.edit(path) }
+    function editTags(path) { if (path) tagPanel.edit(path) }
+    function showTag(name) {
+        backend.currentIndex = -1
+        backend.shelf.query = "tag:\"" + name + "\""
+        library.focusList()
+    }
+    function tagColour(name) {
+        let hash = 5381
+        for (const letter of name.toLowerCase())
+            hash = (hash * 33 + letter.codePointAt(0)) % 4294967296
+        return theme.colors[["yellow", "blue", "green", "cyan", "red", "magenta"][hash % 6]] || theme.accent
+    }
     function confirm(text, action, then) { question.text = text; question.action = action; question.then = then; question.open() }
     function markedSnippet(text) {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\u0002/g, "<b>").replace(/\u0003/g, "</b>")
@@ -145,6 +157,7 @@ ApplicationWindow {
         case "openSelected": library.openSelected(); break
         case "clearFilters": backend.shelf.clear(); break
         case "editDetails": editDetails(path); break
+        case "editTags": editTags(path); break
         case "showInFiles": if (path !== "") backend.showInFiles(path); break
         case "copyPath": backend.copy(path); break
         case "copyName": backend.copy(path.substring(path.lastIndexOf("/") + 1)); break
@@ -247,6 +260,7 @@ ApplicationWindow {
                     anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                     width: shown ? Math.min(backend.settings.sidebarWidth, parent.width * 0.45) : 0
                     visible: shown
+                    onTagChosen: name => library.filterByTag(name)
                     onChosen: { backend.currentIndex = -1; library.focusList() }
                 }
                 Splitter { key: "sidebarWidth"; visible: sidebar.shown; anchors { left: sidebar.right; leftMargin: -4; top: parent.top; bottom: parent.bottom } }
@@ -293,6 +307,7 @@ ApplicationWindow {
     SettingsPanel { id: settingsPanel; objectName: "settings" }
     AskPanel { id: askPanel; objectName: "ask" }
     DetailsPanel { id: detailsPanel; objectName: "details" }
+    TagPanel { id: tagPanel; objectName: "tagPanel" }
     MeaningsPanel { id: meanings; objectName: "meanings"; doc: win.paper }
     Panel {
         id: question

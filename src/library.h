@@ -18,6 +18,7 @@ struct Paper {
     QString documentId;
     QString title;
     QString author;
+    QStringList tags;
     qint64 bytes = 0;
     qint64 modified = 0;
     quint64 inode = 0;
@@ -89,12 +90,20 @@ public:
     bool renameBookmark(qint64 id, const QString &label);
     bool removeBookmark(qint64 id);
 
+    QStringList tagNames();
+    QHash<QString, QStringList> tagsByPath();
+    bool changeTags(const QString &path, const QStringList &add, const QStringList &remove);
+    bool renameTag(const QString &from, const QString &to);
+    bool deleteTag(const QString &name);
+    static QString cleanTag(const QString &name);
+
     static QString matchQuery(const QString &query);
 
 private:
     struct Statement;
     bool execute(const char *sql);
     bool migrate();
+    qint64 tagId(const QString &name);
 
     sqlite3 *m_db = nullptr;
     QString m_error;

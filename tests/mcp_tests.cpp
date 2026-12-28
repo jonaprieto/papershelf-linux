@@ -71,7 +71,7 @@ private slots:
         QCOMPARE(shelf.ask("tools/call", {{"name", "nonsense"}})["error"].toObject()["code"].toInt(), -32602);
         QCOMPARE(QJsonDocument::fromJson(shelf.server->respond("{broken"))["error"]["code"].toInt(), -32700);
         const QJsonArray tools = shelf.ask("tools/list")["result"].toObject()["tools"].toArray();
-        QCOMPARE(tools.size(), 16);
+        QCOMPARE(tools.size(), 18);
         for (const QJsonValue &tool : tools) {
             QCOMPARE(tool["inputSchema"]["type"].toString(), "object");
             for (const QJsonValue &name : tool["inputSchema"]["required"].toArray())
@@ -104,6 +104,22 @@ private slots:
         QVERIFY(shelf.call("read_document", {{"document_id", id}, {"pages", "3-1"}}).contains("error"));
         QVERIFY(shelf.call("read_page", {{"document_id", "no such"}, {"page", 1}}).contains("error"));
         QVERIFY(shelf.call("read_document", {{"path", "/nowhere.pdf"}}).contains("error"));
+    }
+
+    void papersAreTaggedTogether() {
+        Shelfful shelf;
+        QCOMPARE(shelf.call("list_tags")["tags"].toArray().size(), 0);
+        const QJsonArray both{shelf.at("sets.pdf"), "Order Theory"};
+        QCOMPARE(shelf.call("set_tags", {{"documents", both}, {"add", QJsonArray{"logic", "to read"}}})["added"].toInt(), 4);
+        const QJsonObject again = shelf.call("set_tags", {{"documents", QJsonArray{"Order Theory"}}, {"add", QJsonArray{"LOGIC"}}, {"remove", QJsonArray{"to read"}}});
+        QCOMPARE(again["added"].toInt(), 0);
+        QCOMPARE(again["removed"].toInt(), 1);
+        QCOMPARE(shelf.call("list_tags")["tags"][0]["documents"].toInt(), 2);
+        const QJsonObject reading = shelf.call("list_documents", {{"query", "tag:\"to read\""}});
+        QCOMPARE(reading["matched"].toInt(), 1);
+        QCOMPARE(reading["documents"][0]["tags"].toArray(), (QJsonArray{"logic", "to read"}));
+        QVERIFY(shelf.call("set_tags", {{"documents", QJsonArray{"no such", "Order Theory"}}, {"add", QJsonArray{"x"}}}).contains("error"));
+        QCOMPARE(shelf.call("list_tags")["tags"].toArray().size(), 2);
     }
 
     void aPaperChangedSinceItWasReadIsReadAgain() {

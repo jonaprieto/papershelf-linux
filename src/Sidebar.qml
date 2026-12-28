@@ -6,6 +6,7 @@ Rectangle {
     id: sidebar
     readonly property var shelf: backend.shelf
     signal chosen
+    signal tagChosen(string name)
 
     color: theme.sunken
 
@@ -157,6 +158,62 @@ Rectangle {
                     onTriggered: backend.removeSource(folderMenu.folder.path)
                 }
             }
+        }
+
+        Heading { Layout.fillWidth: true; Layout.leftMargin: 8; Layout.topMargin: 6; visible: tagCloud.visible; text: qsTr("Tags") }
+        Flickable {
+            id: tagCloud
+            objectName: "tagCloud"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(contentHeight, sidebar.height * 0.35)
+            Layout.margins: 4
+            visible: sidebar.shelf.tags.length > 0
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            contentHeight: cloud.implicitHeight
+            ScrollBar.vertical: ScrollBar {}
+            Flow {
+                id: cloud
+                width: tagCloud.width
+                spacing: 4
+                Repeater {
+                    model: sidebar.shelf.tags
+                    delegate: TagPill {
+                        id: tag
+                        required property var modelData
+                        name: modelData.name
+                        tally: modelData.count
+                        widest: cloud.width
+                        chosen: sidebar.shelf.query === "tag:\"" + name + "\""
+                        onClicked: { sidebar.tagChosen(name); sidebar.chosen() }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { tagMenu.tag = tag.modelData; tagMenu.popup() } }
+                    }
+                }
+            }
+            Menu {
+                id: tagMenu
+                property var tag: ({ name: "", count: 0 })
+                MenuItem { text: qsTr("Rename"); onTriggered: renaming.edit(tagMenu.tag.name) }
+                MenuItem {
+                    text: qsTr("Delete")
+                    onTriggered: {
+                        const name = tagMenu.tag.name
+                        win.confirm(qsTr("Delete the tag “%1”? %Ln papers lose it. The papers stay.", "", tagMenu.tag.count).arg(name), qsTr("Delete"), () => backend.deleteTag(name))
+                    }
+                }
+            }
+        }
+        Field {
+            id: renaming
+            objectName: "renameTag"
+            property string from: ""
+            function edit(name) { from = name; text = name; forceActiveFocus(); selectAll() }
+            Layout.fillWidth: true
+            visible: from !== ""
+            hint: qsTr("New name for the tag")
+            onAccepted: { backend.renameTag(from, text); from = ""; sidebar.chosen() }
+            onActiveFocusChanged: if (!activeFocus) from = ""
+            Keys.onEscapePressed: { from = ""; sidebar.chosen() }
         }
 
         ColumnLayout {

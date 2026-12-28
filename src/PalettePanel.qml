@@ -19,7 +19,7 @@ Panel {
     }
     function look() {
         const text = field.text.trim()
-        const plain = text.length > 1 && !/^[:\/>]/.test(text)
+        const plain = text.length > 1 && !/^[:\/>#]/.test(text)
         if (asked === text)
             return
         asked = plain ? text : ""
@@ -39,6 +39,11 @@ Panel {
         } else if (text.startsWith("/") && inReader) {
             if (text.length > 1)
                 out.push({ kind: "find", words: text.substring(1).trim(), text: qsTr("Find “%1” in this paper").arg(text.substring(1).trim()), detail: "" })
+        } else if (text.startsWith("#")) {
+            const wanted = text.substring(1).trim().toLowerCase()
+            for (const tag of backend.shelf.tags)
+                if (tag.name.toLowerCase().includes(wanted))
+                    out.push({ kind: "tag", name: tag.name, text: tag.name, detail: qsTr("%Ln papers", "", tag.count) })
         } else {
             const words = (text.startsWith(">") ? text.substring(1) : text).trim().toLowerCase().split(/\s+/).filter(word => word !== "")
             if (!text.startsWith(">"))
@@ -67,6 +72,8 @@ Panel {
             backend.open(entry.path)
         else if (entry.kind === "passage")
             backend.open(entry.path, entry.page, entry.words)
+        else if (entry.kind === "tag")
+            win.showTag(entry.name)
         else if (entry.kind === "page")
             win.reader.goToPage(entry.page, true)
         else if (entry.kind === "find") {
@@ -103,7 +110,7 @@ Panel {
             Layout.fillWidth: true
             implicitHeight: 40
             font.pixelSize: 15
-            hint: backend.current !== null ? qsTr("Papers and commands.  : page   / find   > commands only") : qsTr("Papers and commands.  > commands only")
+            hint: backend.current !== null ? qsTr("Papers and commands.  : page   / find   # tags   > commands only") : qsTr("Papers and commands.  # tags   > commands only")
             onTextEdited: { list.currentIndex = 0; panel.refresh() }
             Keys.onDownPressed: list.incrementCurrentIndex()
             Keys.onUpPressed: list.decrementCurrentIndex()

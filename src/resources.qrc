@@ -23,6 +23,8 @@
         <file alias="Sidebar.qml">Sidebar.qml</file>
         <file alias="Splitter.qml">Splitter.qml</file>
         <file alias="StylesEditor.qml">StylesEditor.qml</file>
+        <file alias="TagPanel.qml">TagPanel.qml</file>
+        <file alias="TagPill.qml">TagPill.qml</file>
         <file alias="papershelf.svg">../share/papershelf.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/es.json">i18n/es.json</file>

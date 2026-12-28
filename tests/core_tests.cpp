@@ -241,6 +241,38 @@ private slots:
         QCOMPARE(shelf.find("comput", 5)[0].toMap()["path"], "/shelf/logic/turing.pdf");
     }
 
+    void tagsNarrowTheShelfAndSurviveAnUpdate() {
+        Shelf shelf;
+        shelf.setTags({"machine", "machine learning", "Teoría", "unused"},
+                      {{"/shelf/a.pdf", {"machine learning", "Teoría"}}, {"/shelf/b.pdf", {"machine"}}, {"/shelf/new.pdf", {"machine"}}});
+        shelf.replace({paper("/shelf/a.pdf", "Halting"), paper("/shelf/b.pdf", "Cooking"), paper("/shelf/c.pdf", "Machine")});
+        shelf.setQuery("tag:mach");
+        QCOMPARE(shelf.count(), 2);
+        shelf.setQuery("tag:\"machine\"");
+        QCOMPARE(shelf.count(), 1);
+        shelf.setQuery("tag:\"machine le");
+        QCOMPARE(shelf.count(), 1);
+        shelf.setQuery("tag:teoria halt");
+        QCOMPARE(shelf.count(), 1);
+        shelf.setQuery("");
+
+        QSignalSpy settled(&shelf, &Shelf::papersChanged);
+        shelf.update({paper("/shelf/a.pdf", "Halting again"), paper("/shelf/new.pdf", "Back")});
+        QVERIFY(settled.wait());
+        QCOMPARE(shelf.details("/shelf/a.pdf")["tags"].toStringList(), (QStringList{"machine learning", "Teoría"}));
+        QCOMPARE(shelf.tags()[0].toMap(), (QVariantMap{{"name", "machine"}, {"count", 2}}));
+        QCOMPARE(shelf.tags().last().toMap()["count"].toInt(), 0);
+        shelf.rename("/shelf/a.pdf", "/shelf/z.pdf");
+        QCOMPARE(shelf.details("/shelf/z.pdf")["tags"].toStringList().size(), 2);
+    }
+
+    void suggestedTagsAreCleaned() {
+        QCOMPARE(Backend::readTags("Sure: {\"tags\": [\"Logic\", \"order theory\", \"ORDER theory\", \" lattices \", \"\", 3, \"" + QString(60, 'x') + "\"]}",
+                                   {"logic"}, {"Lattices"}),
+                 (QStringList{"order theory", "Lattices"}));
+        QVERIFY(Backend::readTags("no idea", {}, {}).isEmpty());
+    }
+
     void matchesInsideTheTextJoinLater() {
         Shelf shelf;
         QSignalSpy wanted(&shelf, &Shelf::textWanted);

@@ -9,6 +9,7 @@
 #include <QTimer>
 #include <QVariantList>
 
+#include <functional>
 #include <memory>
 
 #include "agent.h"
@@ -131,6 +132,10 @@ public:
 
     Q_INVOKABLE void saveDetails(const QString &path, const QString &title, const QString &author, int year);
     Q_INVOKABLE void identify(const QString &path);
+    Q_INVOKABLE void changeTags(const QString &path, const QStringList &add, const QStringList &remove);
+    Q_INVOKABLE void renameTag(const QString &from, const QString &to);
+    Q_INVOKABLE void deleteTag(const QString &name);
+    Q_INVOKABLE void suggestTags(const QString &path);
     Q_INVOKABLE void prepareQuestion(const QString &kind);
     Q_INVOKABLE void keepAnswer();
 
@@ -148,6 +153,7 @@ public:
     Q_INVOKABLE static QString shortPath(const QString &path);
 
     static QVariantMap readIdentity(const QString &answer);
+    static QStringList readTags(const QString &answer, const QStringList &has, const QStringList &known);
 
 signals:
     void tabsChanged();
@@ -161,6 +167,7 @@ signals:
     void bookmarksChanged();
     void questionChanged();
     void identified(const QString &path, const QVariantMap &found);
+    void tagsSuggested(const QString &path, const QStringList &tags);
     void message(const QString &text);
     void raiseWanted();
 
@@ -175,6 +182,9 @@ private:
     void keepPasswords();
     void loadPasswords();
     void readBookmarks();
+    void loadTags();
+    void consult(const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &text)> &source,
+                 const std::function<void(const QString &answer)> &then);
     void retire(Document *document);
     void nameTabs();
 
@@ -209,7 +219,7 @@ private:
     QStringList m_kept;
     QVariantList m_bookmarks;
     QVariantMap m_question;
-    QString m_identifying;
+    std::function<void(const QString &)> m_answered;
     QString m_exportText;
     QHash<Document *, QTimer *> m_pageTimers;
     QHash<Document *, QTimer *> m_noteTimers;

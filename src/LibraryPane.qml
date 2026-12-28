@@ -33,6 +33,10 @@ Item {
         coversAnyway = mode === "covers"
         backend.settings.viewMode = mode
     }
+    function filterByTag(name) {
+        const wanted = "tag:\"" + name + "\""
+        shelf.query = shelf.query === wanted ? "" : wanted
+    }
     function nudge(across, down) {
         if (!covers)
             down > 0 ? list.incrementCurrentIndex() : down < 0 ? list.decrementCurrentIndex() : undefined
@@ -98,12 +102,32 @@ Item {
         Rectangle { anchors.fill: parent; color: "transparent"; border.color: theme.line }
     }
 
+    component TagRow: Row {
+        id: tagRow
+        property var tags: []
+        property real room: 0
+        readonly property int shown: room > 220 ? 3 : room > 130 ? 2 : 1
+        spacing: 4
+        Repeater {
+            model: tagRow.tags.slice(0, tagRow.shown)
+            delegate: TagPill {
+                required property string modelData
+                small: true
+                name: modelData
+                widest: (tagRow.room - 26) / Math.min(tagRow.shown, tagRow.tags.length)
+                onClicked: pane.filterByTag(modelData)
+            }
+        }
+        Label { visible: tagRow.tags.length > tagRow.shown; height: 17; leftPadding: 4; rightPadding: 4; verticalAlignment: Text.AlignVCenter; text: "+" + (tagRow.tags.length - tagRow.shown); font.pixelSize: 10; background: Rectangle { radius: Math.min(4, theme.radius); color: theme.background } }
+    }
+
     component PaperMenu: Menu {
         id: choices
         property var paper: ({})
         function showFor(row) { paper = pane.shelf.at(row); popup() }
         MenuItem { text: qsTr("Open"); onTriggered: backend.open(choices.paper.path) }
         MenuItem { text: qsTr("Edit the details"); onTriggered: win.editDetails(choices.paper.path) }
+        MenuItem { text: qsTr("Tags"); onTriggered: win.editTags(choices.paper.path) }
         MenuItem { text: qsTr("Show in the file manager"); onTriggered: backend.showInFiles(choices.paper.path) }
         MenuItem { text: qsTr("Copy the path"); onTriggered: backend.copy(choices.paper.path) }
     }
@@ -131,7 +155,7 @@ Item {
                 onAccepted: { pane.focusList(); pane.openSelected() }
                 ToolTip.visible: activeFocus && text === ""
                 ToolTip.delay: 900
-                ToolTip.text: qsTr("Narrow it with author: title: year:>2010 pages:<20 size:>5M folder: text: is:locked")
+                ToolTip.text: qsTr("Narrow it with author: title: year:>2010 pages:<20 size:>5M folder: tag: text: is:locked")
             }
             BusyIndicator { visible: pane.shelf.searching; running: visible; implicitWidth: 24; implicitHeight: 24; padding: 0 }
             Item { Layout.fillWidth: true }
@@ -206,6 +230,7 @@ Item {
                     required property bool unreadable
                     required property string stamp
                     required property string snippet
+                    required property var tags
                     width: GridView.view.cellWidth
                     height: GridView.view.cellHeight
 
@@ -242,6 +267,7 @@ Item {
                         color: theme.accent
                         Label { id: hitLabel; anchors.centerIn: parent; text: qsTr("p. %1").arg(cell.hitPage); font.pixelSize: 11; color: theme.accentForeground }
                     }
+                    TagRow { anchors { left: picture.left; bottom: picture.bottom; margins: 5 } room: picture.width - 10; tags: cell.tags }
                     Column {
                         anchors { left: picture.left; right: picture.right; top: picture.bottom; topMargin: 5 }
                         Label { width: parent.width; text: cell.title; font.pixelSize: 12; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap; lineHeight: 0.95 }
@@ -308,6 +334,7 @@ Item {
                     required property bool unreadable
                     required property string stamp
                     required property string snippet
+                    required property var tags
                     width: ListView.view.width
                     height: snippet !== "" ? 68 : 48
 
@@ -355,6 +382,7 @@ Item {
                                 opacity: 0.85
                             }
                         }
+                        TagRow { room: pane.width * 0.24; tags: row.tags; visible: pane.width > 700 && tags.length > 0 }
                         Label { Layout.preferredWidth: 44; text: row.year > 0 ? row.year : ""; font.pixelSize: 12; opacity: 0.6; visible: pane.width > 520 }
                         Label { Layout.preferredWidth: 76; text: row.page > 1 ? row.page + " / " + row.pages : row.pages > 0 ? row.pages : ""; font.pixelSize: 12; opacity: 0.6; horizontalAlignment: Text.AlignRight; visible: pane.width > 600 }
                         Label { Layout.preferredWidth: 64; text: pane.size(row.size); font.pixelSize: 12; opacity: 0.6; horizontalAlignment: Text.AlignRight; visible: pane.width > 700 }

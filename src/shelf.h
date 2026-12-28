@@ -33,11 +33,12 @@ class Shelf : public QAbstractListModel {
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY filterChanged)
     Q_PROPERTY(QVariantMap counts READ counts NOTIFY papersChanged)
     Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
+    Q_PROPERTY(QVariantList tags READ tags NOTIFY tagsChanged)
     Q_PROPERTY(bool searching READ searching NOTIFY filtered)
     Q_PROPERTY(bool inText READ inText NOTIFY filterChanged)
 
 public:
-    enum Role { Path = Qt::UserRole + 1, Title, Author, Year, Pages, Size, Folder, FileName, Modified, Page, Opened, Locked, Unreadable, Stamp, Snippet, HitPage, HitWords };
+    enum Role { Path = Qt::UserRole + 1, Title, Author, Year, Pages, Size, Folder, FileName, Modified, Page, Opened, Locked, Unreadable, Stamp, Snippet, HitPage, HitWords, Tags };
 
     explicit Shelf(QObject *parent = nullptr);
     static QString haystack(const Paper &paper);
@@ -53,6 +54,7 @@ public:
     QString query() const { return m_query; }
     QVariantMap counts() const;
     QVariantList folders() const { return m_folders; }
+    QVariantList tags() const { return m_tags; }
     bool searching() const { return m_searching; }
     bool inText() const { return m_textQuery.size() > 1; }
 
@@ -62,6 +64,7 @@ public:
     void setSort(const QString &order, bool descending);
     void setRecentDays(int days);
     void setRoots(const QStringList &roots, const QStringList &missing);
+    void setTags(const QStringList &names, const QHash<QString, QStringList> &byPath);
     void setTextHits(const QString &query, const QList<TextHit> &hits);
 
     void replace(const QList<Paper> &papers);
@@ -84,6 +87,7 @@ signals:
     void papersChanged();
     void filterChanged();
     void foldersChanged();
+    void tagsChanged();
     void textWanted(const QString &query);
 
 private:
@@ -92,6 +96,7 @@ private:
     void sort();
     void filter();
     void buildFolders();
+    void countTags();
 
     QList<Paper> m_papers;
     QStringList m_haystacks;
@@ -100,6 +105,9 @@ private:
     QList<int> m_visible;
     QHash<QString, TextHit> m_hits;
     QVariantList m_folders;
+    QVariantList m_tags;
+    QStringList m_tagNames;
+    QHash<QString, QStringList> m_tagsByPath;
     QSet<QString> m_open;
     QStringList m_roots;
     QStringList m_missing;
