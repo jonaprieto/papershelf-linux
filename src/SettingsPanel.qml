@@ -254,6 +254,7 @@ Panel {
                         model: [{ name: "Codex", command: backend.connectCommand("codex") }, { name: "Claude", command: backend.connectCommand("claude") }]
                         delegate: Line { required property var modelData; text: modelData.name; detail: modelData.command; Btn { objectName: "connect" + modelData.name; text: qsTr("Copy"); onClicked: backend.copy(modelData.command) } }
                     }
+                    Toggle { text: qsTr("Let agents rename files"); detail: qsTr("The agent has to show the new names first. You can undo each renaming in the library."); key: "agentsRename" }
                     Heading { text: qsTr("Questions") }
                     Line { text: qsTr("First question offered"); Field { width: 280; hint: qsTr("Depends on what you ask about"); text: panel.settings.aiQuestion; onEditingFinished: panel.settings.aiQuestion = text.trim() } }
                     Label { Layout.fillWidth: true; Layout.topMargin: 6; text: qsTr("Instructions for the agent"); font.pixelSize: 13 }

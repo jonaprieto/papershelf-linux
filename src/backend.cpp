@@ -284,6 +284,8 @@ bool Backend::listen(const QString &name) {
                     m_highlighters.reload();
                     readBookmarks();
                     loadTags();
+                    if (request["files"].toBool())
+                        rescan();
                     return;
                 }
                 QStringList paths;

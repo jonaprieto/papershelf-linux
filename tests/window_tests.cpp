@@ -854,6 +854,35 @@ private slots:
         QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
     }
 
+    void anOpenPaperFollowsAnAgentsRename() {
+        App app;
+        app.papers();
+        app.start();
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QTRY_COMPARE(app.backend->stage(), "");
+        QVERIFY(app.open("sets.pdf"));
+        app.backend->changeTags(app.shelf("sets.pdf"), {"logic"}, {});
+        const Places places{app.dir.filePath("data"), app.dir.filePath("config"), app.dir.filePath("cache"), {}};
+        {
+            Library library(places.data + "/library.sqlite");
+            QList<Move> done;
+            QCOMPARE(library.moveFiles({{app.shelf("sets.pdf"), app.shelf("naive-sets.pdf")}}, &done), QStringList());
+        }
+        Backend::tell(places.instance(), {{"refresh", true}, {"files", true}});
+        auto *document = qobject_cast<Document *>(app.backend->tabs().first());
+        QTRY_COMPARE(document->path(), app.shelf("naive-sets.pdf"));
+        QTRY_COMPARE(app.backend->shelf()->details(app.shelf("naive-sets.pdf"))["tags"].toStringList(), QStringList{"logic"});
+        QCOMPARE(app.backend->shelf()->count(), 3);
+        QCOMPARE(app.backend->tabs().size(), 1);
+        app.backend->setCurrentIndex(-1);
+        app.press(Qt::Key_Z, Qt::ControlModifier);
+        QTRY_VERIFY(app.shown("confirm"));
+        app.click("confirmYes");
+        QTRY_COMPARE(document->path(), app.shelf("sets.pdf"));
+        QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
+    }
+
     void copiesAreComparedAndTrashed() {
         App app;
         app.papers();

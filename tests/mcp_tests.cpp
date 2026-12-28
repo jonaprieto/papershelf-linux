@@ -59,6 +59,64 @@ class McpTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void filesAreRenamedOnlyAsProposed() {
+        Shelfful shelf;
+        const QJsonObject plan = shelf.call("propose_file_changes", {{"pattern", "[author:surname]-[title]"}});
+        QCOMPARE(plan["changes"].toArray().size(), 2);
+        QCOMPARE(plan["changes"][0]["to"].toString(), shelf.at("logic/birkhoff-order-theory.pdf"));
+        QVERIFY(!plan["allowed"].toBool());
+        QVERIFY(shelf.call("apply_file_changes", {{"token", plan["token"]}})["error"].toString().contains("not let agents"));
+        QVERIFY(QFile::exists(shelf.at("logic/order.pdf")));
+
+        {
+            Settings settings(shelf.places.config + "/settings.json");
+            settings.set("agentsRename", true);
+        }
+        QVERIFY(shelf.call("apply_file_changes", {{"token", "../../config/settings"}})["error"].toString().contains("no such proposal"));
+        QVERIFY(shelf.call("propose_file_changes", {{"pattern", "[titel]"}})["error"].toString().contains("[titel]"));
+        QVERIFY(shelf.call("propose_file_changes", {{"names", QJsonArray{QJsonObject{{"document", "Naive Sets"}, {"name", "../logic/order"}}}}})["changes"][0]["to"].toString()
+                    .endsWith("shelf/logic-order.pdf"));
+        const QString outside = shelf.dir.filePath("outside.pdf");
+        QVERIFY(writeSample(outside, {"X", "Y", {{"z"}}}));
+        QVERIFY(shelf.call("propose_file_changes", {{"names", QJsonArray{QJsonObject{{"document", outside}, {"name", "a"}}}}})["error"].toString().contains("not in the library"));
+
+        QFile changed(shelf.at("sets.pdf"));
+        QVERIFY(changed.open(QIODevice::Append));
+        changed.write("\n");
+        changed.close();
+        QVERIFY(shelf.call("apply_file_changes", {{"token", plan["token"]}})["error"].toString().contains("changed since"));
+        QVERIFY(QFile::exists(shelf.at("logic/order.pdf")));
+
+        const QJsonObject again = shelf.call("propose_file_changes", {{"folder", shelf.at("logic")}, {"pattern", "[author:surname]-[title]"}});
+        QCOMPARE(shelf.call("apply_file_changes", {{"token", again["token"]}})["renamed"].toArray().size(), 1);
+        QVERIFY(QFile::exists(shelf.at("logic/birkhoff-order-theory.pdf")));
+        QVERIFY(shelf.call("apply_file_changes", {{"token", again["token"]}}).contains("error"));
+        QCOMPARE(shelf.call("read_document", {{"document_id", "Order Theory"}}).contains("error"), false);
+        Library library(shelf.places.data + "/library.sqlite");
+        QCOMPARE(library.lastMoves().size(), 1);
+    }
+
+    void copiesAreReported() {
+        Shelfful shelf;
+        QVERIFY(shelf.call("find_duplicates")["groups"].toArray().isEmpty());
+        const QString copy = shelf.at("logic/sets copy.pdf");
+        QVERIFY(QFile::copy(shelf.at("sets.pdf"), copy));
+        Library library(shelf.places.data + "/library.sqlite");
+        std::atomic<bool> stop = false;
+        for (const FoundFile &file : walkSources({shelf.dir.filePath("shelf")}, false, stop).files) {
+            if (file.path != copy)
+                continue;
+            Paper paper = Indexer::readPaper(file, {});
+            library.ensureDocument(paper);
+            QVERIFY(library.saveFacts(paper));
+        }
+        const QJsonArray groups = shelf.call("find_duplicates")["groups"].toArray();
+        QCOMPARE(groups.size(), 1);
+        QCOMPARE(groups[0]["kind"].toString(), "identical");
+        QCOMPARE(groups[0]["documents"].toArray().size(), 2);
+        QVERIFY(shelf.call("find_duplicates", {{"folder", shelf.at("logic")}})["groups"].toArray().isEmpty());
+    }
+
     void bothHandshakesAreAnswered() {
         Shelfful shelf;
         const QJsonObject old = shelf.ask("initialize", {{"protocolVersion", "2025-03-26"}, {"clientInfo", QJsonObject{{"name", "codex"}}}})["result"].toObject();
@@ -71,7 +129,7 @@ private slots:
         QCOMPARE(shelf.ask("tools/call", {{"name", "nonsense"}})["error"].toObject()["code"].toInt(), -32602);
         QCOMPARE(QJsonDocument::fromJson(shelf.server->respond("{broken"))["error"]["code"].toInt(), -32700);
         const QJsonArray tools = shelf.ask("tools/list")["result"].toObject()["tools"].toArray();
-        QCOMPARE(tools.size(), 20);
+        QCOMPARE(tools.size(), 23);
         for (const QJsonValue &tool : tools) {
             QCOMPARE(tool["inputSchema"]["type"].toString(), "object");
             for (const QJsonValue &name : tool["inputSchema"]["required"].toArray())
