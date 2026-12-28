@@ -16,7 +16,7 @@ public:
 
     void openPapers() override;
     void addFolders() override;
-    void saveMarkdown(const QString &suggestedPath) override;
+    void saveText(const QString &suggestedPath, const QString &title) override;
 
 private slots:
     void handleResponse(uint response, const QVariantMap &results);

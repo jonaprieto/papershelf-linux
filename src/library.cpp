@@ -527,3 +527,36 @@ bool Library::renameTag(const QString &from, const QString &to) {
 bool Library::deleteTag(const QString &name) {
     return Statement(*this, "DELETE FROM tags WHERE id = ?").bind(tagId(name)).run();
 }
+
+KeptEntry Library::bibtex(const QString &path) {
+    Statement find(*this, R"sql(SELECT b.entry, b.origin, b.updated_at FROM bibtex_entries b JOIN locations l ON l.document_id = b.document_id
+WHERE l.path = ?)sql");
+    find.bind(path);
+    return find.next() ? KeptEntry{find.text(0), find.text(1), QDateTime::fromString(find.text(2), Qt::ISODateWithMs)} : KeptEntry();
+}
+
+QHash<QString, KeptEntry> Library::allBibtex() {
+    QHash<QString, KeptEntry> out;
+    Statement rows(*this, "SELECT l.path, b.entry, b.origin, b.updated_at FROM bibtex_entries b JOIN locations l ON l.document_id = b.document_id");
+    while (rows.next())
+        out.insert(rows.text(0), {rows.text(1), rows.text(2), QDateTime::fromString(rows.text(3), Qt::ISODateWithMs)});
+    return out;
+}
+
+bool Library::saveBibtex(const QString &path, const QString &entry, const QString &origin) {
+    Paper paper;
+    paper.path = path;
+    return transaction([&] {
+        QString id = documentAt(path);
+        if (id.isEmpty())
+            id = ensureDocument(paper);
+        return !id.isEmpty()
+            && Statement(*this, R"sql(INSERT INTO bibtex_entries(document_id, entry, origin, updated_at) VALUES(?, ?, ?, ?)
+ON CONFLICT(document_id) DO UPDATE SET entry = excluded.entry, origin = excluded.origin, updated_at = excluded.updated_at)sql")
+                   .bind(id).bind(entry).bind(origin).bind(now()).run();
+    });
+}
+
+bool Library::forgetBibtex(const QString &path) {
+    return Statement(*this, "DELETE FROM bibtex_entries WHERE document_id = (SELECT document_id FROM locations WHERE path = ?)").bind(path).run();
+}

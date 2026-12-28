@@ -72,8 +72,8 @@ PortalFileFilter pdfFilter() {
     return {QCoreApplication::translate("PortalFilePicker", "PDF files"), {{1, QStringLiteral("application/pdf")}, {0, QStringLiteral("*.pdf")}, {0, QStringLiteral("*.PDF")}}};
 }
 
-PortalFileFilter markdownFilter() {
-    return {QCoreApplication::translate("PortalFilePicker", "Markdown"), {{0, QStringLiteral("*.md")}}};
+PortalFileFilter textFilter(const QString &suffix) {
+    return {suffix == "bib" ? QStringLiteral("BibTeX") : QStringLiteral("Markdown"), {{0, "*." + suffix}}};
 }
 
 QString portalToken() {
@@ -116,7 +116,7 @@ void PortalFilePicker::addFolders() {
     requestFile(QStringLiteral("OpenFile"), tr("Add a folder to the library"), options, Action::Folders);
 }
 
-void PortalFilePicker::saveMarkdown(const QString &suggestedPath) {
+void PortalFilePicker::saveText(const QString &suggestedPath, const QString &title) {
     const QFileInfo target(suggestedPath);
 
     QVariantMap options;
@@ -124,9 +124,9 @@ void PortalFilePicker::saveMarkdown(const QString &suggestedPath) {
     options.insert(QStringLiteral("modal"), true);
     options.insert(QStringLiteral("current_folder"), portalPathBytes(target.absolutePath()));
     options.insert(QStringLiteral("current_name"), target.fileName());
-    options.insert(QStringLiteral("filters"), QVariant::fromValue(PortalFileFilters{markdownFilter()}));
+    options.insert(QStringLiteral("filters"), QVariant::fromValue(PortalFileFilters{textFilter(target.suffix())}));
 
-    requestFile(QStringLiteral("SaveFile"), tr("Save the notes"), options, Action::Save);
+    requestFile(QStringLiteral("SaveFile"), title, options, Action::Save);
 }
 
 bool PortalFilePicker::connectToRequestPath(const QString &path) {

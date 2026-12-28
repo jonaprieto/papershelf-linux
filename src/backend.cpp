@@ -69,12 +69,20 @@ void Searcher::look(const QString &query, int serial) {
 
 Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
     : QObject(parent), m_places(places), m_settings(places.config + "/settings.json"), m_highlighters(places.config + "/highlight-profile.json"),
-      m_commands(m_settings), m_agent(m_settings), m_identifier(m_settings), m_library(places.data + "/library.sqlite"), m_picker(picker) {
+      m_commands(m_settings), m_agent(m_settings), m_identifier(m_settings), m_library(places.data + "/library.sqlite"),
+      m_citations(m_library, m_settings, m_shelf,
+                  [this](const QString &path, int pages, int limit, const Citations::Then &then) { readOpening(path, pages, limit, then); },
+                  [this](const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &)> &source, const Citations::Then &then) {
+                      consult(path, pages, limit, question, source, then);
+                  }),
+      m_picker(picker) {
     m_shelf.setSort(m_settings.value("sortOrder").toString(), m_settings.value("sortDescending").toBool());
     m_shelf.setRecentDays(m_settings.value("recentDays").toInt());
     m_shelf.setRoots(m_settings.value("sources").toStringList(), {});
 
     connect(&m_settings, &Settings::failed, this, &Backend::message);
+    connect(&m_citations, &Citations::message, this, &Backend::message);
+    connect(&m_citations, &Citations::stopAgent, &m_identifier, &Agent::stop);
     connect(&m_settings, &Settings::valueChanged, this, [this](const QString &key) {
         if (key == "sortOrder" || key == "sortDescending")
             m_shelf.setSort(m_settings.value("sortOrder").toString(), m_settings.value("sortDescending").toBool());
@@ -104,7 +112,7 @@ Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
             file.setDirectWriteFallback(false);
             const QByteArray bytes = m_exportText.toUtf8();
             const bool saved = file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
-            emit message(saved ? tr("Saved %1").arg(QFileInfo(path).fileName()) : tr("The notes were not saved: %1").arg(file.errorString()));
+            emit message(saved ? tr("Saved %1").arg(QFileInfo(path).fileName()) : tr("The file was not saved: %1").arg(file.errorString()));
         });
     }
 
@@ -662,26 +670,32 @@ QVariantMap Backend::readIdentity(const QString &answer) {
     return {{"title", title}, {"author", authors.join(", ")}, {"year", year >= 1400 && year <= 2200 ? year : 0}};
 }
 
-void Backend::consult(const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &)> &source,
-                      const std::function<void(const QString &)> &then) {
-    if (m_identifier.running() || m_answered)
-        return;
-    m_answered = then;
+void Backend::readOpening(const QString &path, int pages, int limit, const std::function<void(const QString &)> &then) {
     const QStringList passwords = m_passwords;
-    QThreadPool::globalInstance()->start([this, path, pages, limit, passwords, question, source] {
+    QThreadPool::globalInstance()->start([this, path, pages, limit, passwords, then] {
         PdfFile file;
         QString text;
         if (file.open(path, passwords))
             for (int page = 0; page < std::min(pages, file.pageCount()) && text.size() < limit; ++page)
                 text += file.text(page).text + '\n';
-        QMetaObject::invokeMethod(this, [this, text = text.left(limit).trimmed(), question, source] {
-            if (text.isEmpty()) {
-                emit message(tr("This paper has no text to read, so AI can't help with it."));
-                std::exchange(m_answered, nullptr)({});
-                return;
-            }
-            m_identifier.ask(question, source(text));
-        });
+        QMetaObject::invokeMethod(this, [text = text.left(limit).trimmed(), then] { then(text); });
+    });
+}
+
+void Backend::consult(const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &)> &source,
+                      const std::function<void(const QString &)> &then) {
+    if (m_identifier.running() || m_answered) {
+        then({});
+        return;
+    }
+    m_answered = then;
+    readOpening(path, pages, limit, [this, question, source](const QString &text) {
+        if (text.isEmpty()) {
+            emit message(tr("This paper has no text to read, so AI can't help with it."));
+            std::exchange(m_answered, nullptr)({});
+            return;
+        }
+        m_identifier.ask(question, source(text));
     });
 }
 
@@ -870,7 +884,16 @@ void Backend::exportNotes() {
     if (!current() || !m_picker)
         return;
     m_exportText = current()->notesMarkdown();
-    m_picker->saveMarkdown(QFileInfo(current()->path()).absolutePath() + '/' + QFileInfo(current()->path()).completeBaseName() + "-export.md");
+    m_picker->saveText(QFileInfo(current()->path()).absolutePath() + '/' + QFileInfo(current()->path()).completeBaseName() + "-export.md", tr("Save the notes"));
+}
+
+void Backend::copyCitation(const QString &path) { copy(m_citations.of(path)["text"].toString(), tr("Copied the citation")); }
+
+void Backend::exportBibliography() {
+    if (!m_picker)
+        return;
+    m_exportText = m_citations.document();
+    m_picker->saveText(QDir::homePath() + "/references.bib", tr("Save the bibliography"));
 }
 
 void Backend::openNotesFile() {

@@ -20,7 +20,7 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property bool reading: backend.current !== null
-    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || meanings.visible || question.visible
+    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || citationPanel.visible || bibliography.visible || meanings.visible || question.visible
     readonly property bool typing: activeFocusItem !== null && activeFocusItem["cursorPosition"] !== undefined && activeFocusItem["readOnly"] !== true
     readonly property alias reader: readerPane
     readonly property QtObject paper: backend.current
@@ -38,6 +38,10 @@ ApplicationWindow {
     function openSettings(pane) { if (pane) settingsPanel.pane = pane; settingsPanel.open() }
     function editDetails(path) { if (path) detailsPanel.edit(path) }
     function editTags(path) { if (path) tagPanel.edit(path) }
+    function colourBibtex(document) {
+        backend.citations.colour(document, theme.accent, theme.colors.green || theme.foreground, theme.colors.blue || theme.foreground, theme.colors.red || theme.foreground)
+    }
+    function editCitation(path) { if (path) citationPanel.edit(path) }
     function showTag(name) {
         backend.currentIndex = -1
         backend.shelf.query = "tag:\"" + name + "\""
@@ -158,6 +162,11 @@ ApplicationWindow {
         case "clearFilters": backend.shelf.clear(); break
         case "editDetails": editDetails(path); break
         case "editTags": editTags(path); break
+        case "copyCitation": if (path !== "") backend.copyCitation(path); break
+        case "showCitation": editCitation(path); break
+        case "viewBibliography": bibliography.show(); break
+        case "copyBibliography": if (!bibliography.visible) backend.citations.gather(); backend.copy(backend.citations.document(), qsTr("Copied %Ln citations", "", backend.citations.count)); break
+        case "saveBibliography": if (!bibliography.visible) backend.citations.gather(); backend.exportBibliography(); break
         case "showInFiles": if (path !== "") backend.showInFiles(path); break
         case "copyPath": backend.copy(path); break
         case "copyName": backend.copy(path.substring(path.lastIndexOf("/") + 1)); break
@@ -307,6 +316,8 @@ ApplicationWindow {
     SettingsPanel { id: settingsPanel; objectName: "settings" }
     AskPanel { id: askPanel; objectName: "ask" }
     DetailsPanel { id: detailsPanel; objectName: "details" }
+    BibliographyPanel { id: bibliography; objectName: "bibliographyPanel" }
+    CitationPanel { id: citationPanel; objectName: "citationPanel" }
     TagPanel { id: tagPanel; objectName: "tagPanel" }
     MeaningsPanel { id: meanings; objectName: "meanings"; doc: win.paper }
     Panel {

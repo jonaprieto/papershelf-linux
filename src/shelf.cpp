@@ -171,6 +171,14 @@ const Paper *Shelf::paper(const QString &path) const {
     return found == m_rows.constEnd() ? nullptr : &m_papers[*found];
 }
 
+QList<Paper> Shelf::shown() const {
+    QList<Paper> out;
+    out.reserve(m_visible.size());
+    for (const int row : m_visible)
+        out.append(m_papers[row]);
+    return out;
+}
+
 QVariantMap Shelf::counts() const {
     const qint64 since = QDateTime::currentSecsSinceEpoch() - qint64(m_recentDays) * 86400;
     int reading = 0;

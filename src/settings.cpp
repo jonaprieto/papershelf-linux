@@ -15,13 +15,17 @@ const QHash<QString, QStringList> choices{
     {"pageFit", {"width", "page", "actual"}},
     {"pageColour", {"normal", "sepia", "tint", "night"}},
     {"contentsMode", {"outline", "pages", "bookmarks", "find"}},
+    {"bibType", {"article", "inproceedings", "book", "incollection", "inbook", "report", "thesis", "online", "misc"}},
+    {"bibStandard", {"biblatex", "classic"}},
+    {"bibOrder", {"alphabetical", "folder"}},
+    {"bibDelimiter", {"braces", "quotes"}},
     {"aiAgent", {"default", "claude", "codex", "pi", "local"}},
 };
 
 const QHash<QString, QPair<double, double>> ranges{
     {"coverWidth", {110, 320}},   {"sidebarWidth", {160, 480}}, {"notesWidth", {240, 640}}, {"contentsWidth", {160, 480}},
     {"pageGap", {0, 48}},         {"recentDays", {1, 365}},     {"aiTimeout", {15, 900}},   {"aiTextLimit", {2000, 400000}},
-    {"renderThreads", {1, 8}},
+    {"renderThreads", {1, 8}},    {"bibLineWidth", {0, 200}}, {"bibIndent", {0, 8}},
 };
 
 }
@@ -67,6 +71,20 @@ const QVariantMap &Settings::defaults() {
         {"notesShowPath", true},
         {"notesShowTimes", true},
         {"notesShowColours", true},
+
+        {"bibType", "article"},
+        {"bibStandard", "biblatex"},
+        {"bibOrder", "alphabetical"},
+        {"bibDelimiter", "braces"},
+        {"bibLineWidth", 80},
+        {"bibIndent", 2},
+        {"bibAlign", true},
+        {"bibTrailingComma", true},
+        {"bibBlankLines", true},
+        {"bibSortFields", false},
+        {"bibDropAllCaps", false},
+        {"bibOmitFile", true},
+        {"bibCompleteOnly", false},
 
         {"shortcuts", QVariantMap()},
 

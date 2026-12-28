@@ -2,8 +2,11 @@
     <qresource prefix="/">
         <file alias="Area.qml">Area.qml</file>
         <file alias="AskPanel.qml">AskPanel.qml</file>
+        <file alias="BibText.qml">BibText.qml</file>
+        <file alias="BibliographyPanel.qml">BibliographyPanel.qml</file>
         <file alias="Btn.qml">Btn.qml</file>
         <file alias="Choice.qml">Choice.qml</file>
+        <file alias="CitationPanel.qml">CitationPanel.qml</file>
         <file alias="ContentsRail.qml">ContentsRail.qml</file>
         <file alias="DetailsPanel.qml">DetailsPanel.qml</file>
         <file alias="Field.qml">Field.qml</file>

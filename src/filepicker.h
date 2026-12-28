@@ -13,7 +13,7 @@ public:
 
     virtual void openPapers() = 0;
     virtual void addFolders() = 0;
-    virtual void saveMarkdown(const QString &suggestedPath) = 0;
+    virtual void saveText(const QString &suggestedPath, const QString &title) = 0;
 
 signals:
     void papersChosen(const QStringList &paths);

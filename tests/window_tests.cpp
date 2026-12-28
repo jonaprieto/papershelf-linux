@@ -1,5 +1,6 @@
 #include <QtTest>
 
+#include <QClipboard>
 #include <QQmlApplicationEngine>
 #include <QPainter>
 #include <QPdfWriter>
@@ -602,6 +603,70 @@ private slots:
         QTRY_VERIFY(!app.shown("palette"));
         app.backend->deleteTag("logic");
         QTRY_VERIFY(!cloud->isVisible());
+        QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
+    }
+
+    void aCitationIsLookedUpKeptAndExported() {
+        App app;
+        app.papers();
+        app.start();
+        QStringList asked;
+        app.backend->citations()->lookup().setFetch([&](const QNetworkRequest &request, const std::function<void(const Lookup::Reply &)> &then) {
+            asked.append(request.url().host());
+            const bool order = request.url().query(QUrl::FullyDecoded).contains("Order");
+            then({200, QByteArray(R"({"message":{"items":[{"type":"journal-article","title":["Order Theory"],"author":[{"given":"Ada","family":"Birkhoff"}],"issued":{"date-parts":[[1940]]},"container-title":["Algebra Notes"],"DOI":"10.1/x"}]}})")
+                             .replace(order ? "" : "Order Theory", order ? "" : "Elsewhere"), 0});
+        });
+        app.backend->citations()->setPause(1);
+        QSignalSpy said(app.backend.get(), &Backend::message);
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QTRY_COMPARE(app.backend->stage(), "");
+        QVERIFY(app.open("logic/order.pdf"));
+        QTRY_VERIFY(app.at("pages")->hasActiveFocus());
+
+        app.press('b');
+        QVERIFY(QGuiApplication::clipboard()->text().startsWith("@article{birkhoff:2021:order,"));
+        app.press('B', Qt::ShiftModifier);
+        QTRY_VERIFY(app.shown("citationPanel"));
+        QVERIFY(app.at("verdict")->property("text").toString().contains("journal"));
+        app.click("lookUp");
+        auto *box = app.at("citationBox");
+        QTRY_VERIFY(box->property("text").toString().contains("Algebra Notes"));
+        QVERIFY(app.at("verdict")->property("text").toString().startsWith("Complete"));
+        QCOMPARE(asked, QStringList{"api.crossref.org"});
+
+        app.press(Qt::Key_Escape);
+        QTRY_VERIFY(!app.popup("citationPanel")->property("visible").toBool());
+        QVERIFY(!app.backend->citations()->of(app.shelf("logic/order.pdf"))["kept"].toBool());
+        app.press('B', Qt::ShiftModifier);
+        QTRY_VERIFY(app.shown("citationPanel"));
+        QVERIFY(box->property("text").toString().contains("Algebra Notes"));
+        app.press(Qt::Key_S, Qt::ControlModifier);
+        const QVariantMap kept = app.backend->citations()->of(app.shelf("logic/order.pdf"));
+        QCOMPARE(kept["origin"].toString(), "Crossref");
+        QVERIFY(kept["text"].toString().contains("birkhoff:1940:order"));
+        app.press(Qt::Key_Escape);
+        QTRY_VERIFY(!app.popup("citationPanel")->property("visible").toBool());
+
+        app.backend->setCurrentIndex(-1);
+        app.press(Qt::Key_B, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(app.shown("bibliographyPanel"));
+        QCOMPARE(app.popup("bibliography")->property("count").toInt(), 3);
+        QCOMPARE(app.backend->citations()->incomplete(), 2);
+        said.clear();
+        app.backend->citations()->completeAll(false);
+        QTRY_VERIFY(!app.backend->citations()->working());
+        QCOMPARE(said.last()[0].toString(), "Completed 0 of 2 citations.");
+        const QString file = app.backend->citations()->document();
+        QVERIFY(file.contains("journal = {Algebra Notes}"));
+        QVERIFY(file.contains("is missing journal required by biblatex"));
+        const QString other = app.shelf("sets.pdf");
+        const QString key = app.backend->citations()->judge(app.backend->citations()->of(other)["text"].toString())["key"].toString();
+        QVERIFY(app.backend->citations()->keep(app.shelf("types.pdf"), "@misc{" + key + ", title={T}}", "you"));
+        QVERIFY(app.backend->citations()->document().contains('{' + key + "a,"));
+        app.backend->citations()->forget(app.shelf("types.pdf"));
+        QVERIFY(!app.backend->citations()->document().contains('{' + key + "a,"));
         QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
     }
 

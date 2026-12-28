@@ -71,7 +71,7 @@ private slots:
         QCOMPARE(shelf.ask("tools/call", {{"name", "nonsense"}})["error"].toObject()["code"].toInt(), -32602);
         QCOMPARE(QJsonDocument::fromJson(shelf.server->respond("{broken"))["error"]["code"].toInt(), -32700);
         const QJsonArray tools = shelf.ask("tools/list")["result"].toObject()["tools"].toArray();
-        QCOMPARE(tools.size(), 18);
+        QCOMPARE(tools.size(), 20);
         for (const QJsonValue &tool : tools) {
             QCOMPARE(tool["inputSchema"]["type"].toString(), "object");
             for (const QJsonValue &name : tool["inputSchema"]["required"].toArray())
@@ -120,6 +120,26 @@ private slots:
         QCOMPARE(reading["documents"][0]["tags"].toArray(), (QJsonArray{"logic", "to read"}));
         QVERIFY(shelf.call("set_tags", {{"documents", QJsonArray{"no such", "Order Theory"}}, {"add", QJsonArray{"x"}}}).contains("error"));
         QCOMPARE(shelf.call("list_tags")["tags"].toArray().size(), 2);
+    }
+
+    void aBibliographyIsMadeAndCorrected() {
+        Shelfful shelf;
+        const QJsonObject all = shelf.call("bibliography", {{"query", "author:birkhoff"}});
+        QCOMPARE(all["count"].toInt(), 1);
+        QCOMPARE(all["incomplete"].toInt(), 1);
+        const QString key = all["citations"][0]["key"].toString();
+        QVERIFY(all["said"].toString().contains("@article{" + key + ','));
+        const QString entry = "@book{" + key + ", title={Order Theory}, author={Birkhoff, Ada}, year={1940}}";
+        const QJsonObject kept = shelf.call("set_citation", {{"document_id", "Order Theory"}, {"bibtex", entry}});
+        QVERIFY2(!kept.contains("error"), qPrintable(kept["error"].toString()));
+        QCOMPARE(kept["missing"].toArray(), QJsonArray());
+        const QJsonObject named = shelf.call("bibliography", {{"documents", QJsonArray{"Order Theory"}}, {"standard", "classic"}});
+        QCOMPARE(named["citations"][0]["kept"].toBool(), true);
+        QCOMPARE(named["citations"][0]["missing"].toArray(), QJsonArray{"publisher"});
+        QVERIFY(shelf.call("set_citation", {{"document_id", "Order Theory"}, {"bibtex", "@book{broken"}}).contains("error"));
+        QVERIFY(shelf.call("bibliography", {{"standard", "apa"}}).contains("error"));
+        QVERIFY(shelf.call("bibliography", {{"query", "author:nobody"}}).contains("error"));
+        QVERIFY(shelf.call("bibliography", {{"documents", QJsonArray{"Order Theory"}}, {"query", "x"}}).contains("error"));
     }
 
     void aPaperChangedSinceItWasReadIsReadAgain() {

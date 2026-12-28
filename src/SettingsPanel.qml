@@ -10,7 +10,7 @@ Panel {
     readonly property var panes: [
         { id: "reading", text: qsTr("Reading"), glyph: "book" }, { id: "library", text: qsTr("Library"), glyph: "folder" },
         { id: "highlighters", text: qsTr("Highlighters"), glyph: "pen" }, { id: "notes", text: qsTr("Marks and notes"), glyph: "notes" },
-        { id: "ai", text: qsTr("AI"), glyph: "spark" }, { id: "passwords", text: qsTr("Passwords"), glyph: "alert" }, { id: "keyboard", text: qsTr("Keyboard"), glyph: "list" }
+        { id: "citations", text: qsTr("Citations"), glyph: "quote" }, { id: "ai", text: qsTr("AI"), glyph: "spark" }, { id: "passwords", text: qsTr("Passwords"), glyph: "alert" }, { id: "keyboard", text: qsTr("Keyboard"), glyph: "list" }
     ]
 
     anchors.centerIn: Overlay.overlay
@@ -178,6 +178,28 @@ Panel {
                     Toggle { text: qsTr("Include the path of the PDF"); key: "notesShowPath" }
                     Toggle { text: qsTr("Include when each mark was made"); key: "notesShowTimes" }
                     Toggle { text: qsTr("Include each colour"); key: "notesShowColours" }
+                }
+                Page {
+                    Heading { text: qsTr("New entries") }
+                    Line {
+                        text: qsTr("Kind of entry")
+                        detail: qsTr("Until a look-up says what the paper is.")
+                        ComboBox { width: 170; implicitHeight: 34; model: ["article", "inproceedings", "book", "incollection", "inbook", "report", "thesis", "online", "misc"]; currentIndex: model.indexOf(panel.settings.bibType); onActivated: panel.settings.bibType = currentText }
+                    }
+                    Line { text: qsTr("Fields required by"); Choice { model: [{ id: "biblatex", text: "biblatex" }, { id: "classic", text: "BibTeX" }]; value: panel.settings.bibStandard; onPicked: id => panel.settings.bibStandard = id } }
+                    Toggle { text: qsTr("Leave out the file"); detail: qsTr("When off, each entry says where its PDF is on this computer."); key: "bibOmitFile" }
+                    Heading { text: qsTr("Bibliography") }
+                    Line { text: qsTr("Order"); Choice { model: [{ id: "alphabetical", text: qsTr("By key") }, { id: "folder", text: qsTr("By folder") }]; value: panel.settings.bibOrder; onPicked: id => panel.settings.bibOrder = id } }
+                    Toggle { text: qsTr("Only complete ones"); key: "bibCompleteOnly" }
+                    Toggle { text: qsTr("Blank line between entries"); key: "bibBlankLines" }
+                    Heading { text: qsTr("Layout") }
+                    Line { text: qsTr("Values in"); Choice { model: [{ id: "braces", text: "{…}" }, { id: "quotes", text: "\"…\"" }]; value: panel.settings.bibDelimiter; onPicked: id => panel.settings.bibDelimiter = id } }
+                    Number { text: qsTr("Break lines after this many characters"); detail: qsTr("0 never breaks them."); key: "bibLineWidth"; step: 10 }
+                    Number { text: qsTr("Spaces before each field"); key: "bibIndent" }
+                    Toggle { text: qsTr("Line up the equals signs"); key: "bibAlign" }
+                    Toggle { text: qsTr("Comma after the last field"); key: "bibTrailingComma" }
+                    Toggle { text: qsTr("Sort the fields by name"); key: "bibSortFields" }
+                    Toggle { text: qsTr("Turn all-capitals values into lower case"); key: "bibDropAllCaps" }
                 }
                 Page {
                     Toggle { text: qsTr("Use AI"); detail: qsTr("Nothing is sent until you press Send."); key: "aiEnabled" }

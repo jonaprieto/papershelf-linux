@@ -128,6 +128,7 @@ Item {
         MenuItem { text: qsTr("Open"); onTriggered: backend.open(choices.paper.path) }
         MenuItem { text: qsTr("Edit the details"); onTriggered: win.editDetails(choices.paper.path) }
         MenuItem { text: qsTr("Tags"); onTriggered: win.editTags(choices.paper.path) }
+        MenuItem { text: qsTr("Citation"); onTriggered: win.editCitation(choices.paper.path) }
         MenuItem { text: qsTr("Show in the file manager"); onTriggered: backend.showInFiles(choices.paper.path) }
         MenuItem { text: qsTr("Copy the path"); onTriggered: backend.copy(choices.paper.path) }
     }
@@ -189,6 +190,7 @@ Item {
                 tip: backend.settings.sortDescending ? qsTr("Descending") : qsTr("Ascending")
                 onClicked: backend.settings.sortDescending = !backend.settings.sortDescending
             }
+            IconBtn { glyph: "quote"; tip: qsTr("Bibliography of these papers"); onClicked: win.run("viewBibliography") }
             IconBtn { glyph: "grid"; chosen: pane.covers; tip: qsTr("Covers"); onClicked: pane.show("covers") }
             IconBtn { glyph: "list"; chosen: !pane.covers; tip: qsTr("List"); onClicked: pane.show("list") }
         }

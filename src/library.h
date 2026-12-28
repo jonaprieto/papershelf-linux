@@ -42,6 +42,12 @@ struct Bookmark {
     QString label;
 };
 
+struct KeptEntry {
+    QString text;
+    QString origin;
+    QDateTime updated;
+};
+
 struct TextHit {
     QString path;
     QString title;
@@ -96,6 +102,11 @@ public:
     bool renameTag(const QString &from, const QString &to);
     bool deleteTag(const QString &name);
     static QString cleanTag(const QString &name);
+
+    KeptEntry bibtex(const QString &path);
+    QHash<QString, KeptEntry> allBibtex();
+    bool saveBibtex(const QString &path, const QString &entry, const QString &origin);
+    bool forgetBibtex(const QString &path);
 
     static QString matchQuery(const QString &query);
 

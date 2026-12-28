@@ -13,6 +13,7 @@
 #include <memory>
 
 #include "agent.h"
+#include "citations.h"
 #include "commands.h"
 #include "document.h"
 #include "filepicker.h"
@@ -61,6 +62,7 @@ class Backend : public QObject {
     Q_PROPERTY(Highlighters *highlighters READ highlighters CONSTANT)
     Q_PROPERTY(Commands *commands READ commands CONSTANT)
     Q_PROPERTY(Agent *agent READ agent CONSTANT)
+    Q_PROPERTY(Citations *citations READ citations CONSTANT)
     Q_PROPERTY(Agent *identifier READ identifier CONSTANT)
     Q_PROPERTY(QList<QObject *> tabs READ tabs NOTIFY tabsChanged)
     Q_PROPERTY(int currentIndex READ currentIndex WRITE setCurrentIndex NOTIFY currentChanged)
@@ -86,6 +88,7 @@ public:
     Highlighters *highlighters() { return &m_highlighters; }
     Commands *commands() { return &m_commands; }
     Agent *agent() { return &m_agent; }
+    Citations *citations() { return &m_citations; }
     Agent *identifier() { return &m_identifier; }
     QList<QObject *> tabs() const { return m_tabs; }
     int currentIndex() const { return m_current; }
@@ -144,6 +147,8 @@ public:
     Q_INVOKABLE void copy(const QString &text, const QString &what = {});
     Q_INVOKABLE void copyNotes();
     Q_INVOKABLE void exportNotes();
+    Q_INVOKABLE void copyCitation(const QString &path);
+    Q_INVOKABLE void exportBibliography();
     Q_INVOKABLE void openNotesFile();
     Q_INVOKABLE void syncNotes();
     Q_INVOKABLE void checkNotes();
@@ -183,6 +188,7 @@ private:
     void loadPasswords();
     void readBookmarks();
     void loadTags();
+    void readOpening(const QString &path, int pages, int limit, const std::function<void(const QString &text)> &then);
     void consult(const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &text)> &source,
                  const std::function<void(const QString &answer)> &then);
     void retire(Document *document);
@@ -196,6 +202,7 @@ private:
     Agent m_identifier;
     Shelf m_shelf;
     Library m_library;
+    Citations m_citations;
     std::unique_ptr<FilePicker> m_picker;
 
     QThread m_indexThread;
