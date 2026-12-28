@@ -18,10 +18,13 @@ ApplicationWindow {
     Material.background: theme.background
     Material.foreground: theme.foreground
 
-    readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property var app: Qt.application
+    readonly property var focused: activeFocusItem
+    readonly property var mainView: backend.current ? reader : library
+    readonly property bool rightToLeft: app.layoutDirection === Qt.RightToLeft
     readonly property bool reading: backend.current !== null
     readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || citationPanel.visible || bibliography.visible || renamePanel.visible || duplicatesPanel.visible || meanings.visible || question.visible
-    readonly property bool typing: activeFocusItem !== null && activeFocusItem["cursorPosition"] !== undefined && activeFocusItem["readOnly"] !== true
+    readonly property bool typing: focused !== null && focused.cursorPosition !== undefined && focused.readOnly !== true
     readonly property PageView reader: readerPane.active
     readonly property alias rails: readerPane
     readonly property QtObject paper: backend.current
@@ -161,16 +164,16 @@ ApplicationWindow {
             shortcuts.open();
             break;
         case "moveDown":
-            (doc ? reader : library).nudge(0, 1);
+            mainView.nudge(0, 1);
             break;
         case "moveUp":
-            (doc ? reader : library).nudge(0, -1);
+            mainView.nudge(0, -1);
             break;
         case "moveLeft":
-            (doc ? reader : library).nudge(-1, 0);
+            mainView.nudge(-1, 0);
             break;
         case "moveRight":
-            (doc ? reader : library).nudge(1, 0);
+            mainView.nudge(1, 0);
             break;
         case "openSettings":
             openSettings("");

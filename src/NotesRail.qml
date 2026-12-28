@@ -324,6 +324,7 @@ Rectangle {
                 required property int index
                 required property var modelData
                 readonly property bool current: rail.ready && modelData.id === rail.doc.selectedMark
+                readonly property var editor: slot.item
                 readonly property bool editingHere: rail.editing !== "" && rail.editingMark === modelData.id
                 objectName: "card" + index
                 width: ListView.view.width - 10
@@ -331,8 +332,8 @@ Rectangle {
                 radius: Math.min(8, theme.radius)
                 color: current ? theme.raised : theme.sunken
                 border.color: current ? theme.accent : theme.line
-                onActiveFocusChanged: if (activeFocus && slot.item)
-                    slot.item.box.forceActiveFocus()
+                onActiveFocusChanged: if (activeFocus && editor)
+                    editor.box.forceActiveFocus()
 
                 TapHandler {
                     onTapped: {

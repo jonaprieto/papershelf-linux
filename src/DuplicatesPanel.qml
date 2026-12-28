@@ -6,8 +6,9 @@ import QtQuick.Layouts
 Panel {
     id: panel
     readonly property var duplicates: backend.duplicates
-    readonly property var files: list.currentItem ? list.currentItem["files"] : []
-    readonly property string keeper: list.currentItem ? list.currentItem["keeper"] : ""
+    readonly property var group: list.currentItem
+    readonly property var files: group ? group.files : []
+    readonly property string keeper: group ? group.keeper : ""
     readonly property var kept: files.find(file => file.path === keeper) || ({})
     readonly property var kinds: ({
             "bytes": qsTr("Identical files"),
@@ -161,7 +162,7 @@ Panel {
                     event.accepted = true;
                 }
                 delegate: Rectangle {
-                    id: group
+                    id: row
                     required property int index
                     required property string title
                     required property var files
@@ -178,21 +179,21 @@ Panel {
                         Label {
                             Layout.fillWidth: true
                             Layout.topMargin: 5
-                            text: group.title
+                            text: row.title
                             elide: Text.ElideRight
                             font.pixelSize: 12
                         }
                         Label {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 5
-                            text: qsTr("%Ln copies", "", group.files.length)
+                            text: qsTr("%Ln copies", "", row.files.length)
                             font.pixelSize: 11
                             opacity: 0.55
                         }
                     }
                     TapHandler {
                         onTapped: {
-                            list.currentIndex = group.index;
+                            list.currentIndex = row.index;
                             list.forceActiveFocus();
                         }
                     }

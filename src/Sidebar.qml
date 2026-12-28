@@ -42,7 +42,7 @@ Rectangle {
                     name: "chevron"
                     width: 12
                     height: 12
-                    rotation: entry.open ? 90 : Qt.application.layoutDirection === Qt.RightToLeft ? 180 : 0
+                    rotation: entry.open ? 90 : win.rightToLeft ? 180 : 0
                     opacity: 0.6
                 }
                 Glyph {

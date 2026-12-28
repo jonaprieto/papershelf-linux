@@ -4,7 +4,7 @@ import QtQuick.Controls.Material
 
 Popup {
     id: panel
-    readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property bool rightToLeft: win.rightToLeft
 
     parent: Overlay.overlay
     modal: true

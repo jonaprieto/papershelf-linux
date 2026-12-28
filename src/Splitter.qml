@@ -19,7 +19,7 @@ MouseArea {
         if (!pressed)
             return;
         const moved = mapToItem(null, mouse.x, 0).x - from;
-        const away = fromRight !== (Qt.application.layoutDirection === Qt.RightToLeft);
+        const away = fromRight !== win.rightToLeft;
         backend.settings[key] = Math.round(started + (away ? -moved : moved));
     }
 }

@@ -133,6 +133,7 @@ Panel {
             keyNavigationEnabled: true
             boundsBehavior: Flickable.StopAtBounds
             highlightMoveDuration: 0
+            readonly property var row: currentItem
             model: panel.renames
             ScrollBar.vertical: ScrollBar {}
             Keys.onPressed: event => {
@@ -141,8 +142,8 @@ Panel {
                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_E || event.key === Qt.Key_F2) {
                     if (currentIndex >= 0)
                         panel.edit(currentIndex);
-                } else if (event.key === Qt.Key_Space && currentItem)
-                    panel.renames.choose(currentIndex, !currentItem["chosen"]);
+                } else if (event.key === Qt.Key_Space && row)
+                    panel.renames.choose(currentIndex, !row.chosen);
                 else if (event.key === Qt.Key_J)
                     incrementCurrentIndex();
                 else if (event.key === Qt.Key_K)

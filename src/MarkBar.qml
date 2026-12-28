@@ -7,7 +7,7 @@ Rectangle {
     property bool onMark: false
     property bool above: false
     property string currentStyle: ""
-    property Item pointed: null
+    property var pointed: null
     readonly property string hintText: pointed ? pointed.hint : ""
     signal noteWanted
     signal askWanted
