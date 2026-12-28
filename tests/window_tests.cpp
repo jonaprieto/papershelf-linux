@@ -114,6 +114,15 @@ struct App {
         backend->tabs()->open(shelf(name));
         return QTest::qWaitFor([&] { return backend->tabs()->current() && backend->tabs()->current()->ready(); });
     }
+    bool drawn(const QString &name) const {
+        const QString file = "%2F" + QUrl::toPercentEncoding(name);
+        const std::function<bool(const QQuickItem *)> shows = [&](const QQuickItem *from) {
+            const QString source = from->property("source").toString();
+            return (source.startsWith("image://page/") && source.endsWith(file) && from->property("status").toInt() == 1) ||
+                   std::ranges::any_of(from->childItems(), shows);
+        };
+        return QTest::qWaitFor([&] { return shows(window->contentItem()); });
+    }
     QString reading() const {
         return backend->tabs()->current() ? QFileInfo(backend->tabs()->current()->path()).completeBaseName() : QString();
     }
@@ -890,6 +899,7 @@ private slots:
         app.start();
         QVERIFY(app.shelved());
         QVERIFY(app.open("sets.pdf"));
+        QVERIFY(app.drawn("sets.pdf"));
         app.backend->changeTags(app.shelf("sets.pdf"), {"logic"}, {});
         const Places places{app.dir.filePath("data"), app.dir.filePath("config"), app.dir.filePath("cache"), {}};
         {
@@ -900,6 +910,7 @@ private slots:
         Instance::tell(places.instance(), {{"refresh", true}, {"files", true}});
         auto *document = qobject_cast<Document *>(app.backend->tabs()->all().first());
         QTRY_COMPARE(document->path(), app.shelf("naive-sets.pdf"));
+        QVERIFY(app.drawn("naive-sets.pdf"));
         QTRY_COMPARE(app.backend->shelf()->details(app.shelf("naive-sets.pdf"))["tags"].toStringList(), QStringList{"logic"});
         QCOMPARE(app.backend->shelf()->count(), 3);
         QCOMPARE(app.backend->tabs()->all().size(), 1);
