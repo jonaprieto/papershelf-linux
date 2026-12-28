@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QLockFile>
 #include <QRegularExpression>
 #include <QUuid>
 
@@ -148,6 +149,9 @@ Library::Library(const QString &path) {
         return;
     }
     sqlite3_busy_timeout(m_db, 5000);
+    QLockFile turn(path + ".lock");
+    if (Statement mode(*this, "PRAGMA journal_mode"); !mode.next() || mode.text(0) != "wal")
+        turn.lock();
     if (!execute("PRAGMA journal_mode=WAL") || !execute("PRAGMA foreign_keys=ON") || !execute("PRAGMA synchronous=NORMAL")
         || !migrate()) {
         sqlite3_close(m_db);

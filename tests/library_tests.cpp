@@ -1,6 +1,7 @@
 #include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThreadPool>
 
 #include "library.h"
 
@@ -27,6 +28,19 @@ class LibraryTests : public QObject {
     }
 
 private slots:
+    void aNewLibraryOpensForEveryoneAtOnce() {
+        for (int round = 0; round < 10; ++round) {
+            QTemporaryDir dir;
+            QThreadPool pool;
+            pool.setMaxThreadCount(8);
+            std::atomic<int> opened = 0;
+            for (int i = 0; i < 8; ++i)
+                pool.start([&] { opened += Library(dir.filePath("l.sqlite")).isOpen(); });
+            pool.waitForDone();
+            QCOMPARE(opened.load(), 8);
+        }
+    }
+
     void remembersPapers() {
         QTemporaryDir dir;
         const QString path = dir.filePath("deep/library.sqlite");
