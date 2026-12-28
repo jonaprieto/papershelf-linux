@@ -479,10 +479,10 @@ void Indexer::moveFiles(const QList<Move> &moves) { carryOut(moves, false); }
 
 void Indexer::undoMoves() { carryOut(m_library->lastMoves(), true); }
 
-void Indexer::trashFiles(const QStringList &paths, const QString &keeper) {
+void Indexer::trashFiles(const QList<Move> &spares) {
     QStringList done;
     QStringList problems;
-    for (const QString &path : paths) {
+    for (const auto &[path, keeper] : spares) {
         if (!keeper.isEmpty())
             m_library->inherit(keeper, path);
         if (const QString error = Files::trash(path); !error.isEmpty()) {

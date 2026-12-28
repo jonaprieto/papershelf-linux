@@ -75,7 +75,7 @@ Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
                   [this](const QString &path, int pages, int limit, const QString &question, const std::function<QString(const QString &)> &source, const Citations::Then &then) {
                       consult(path, pages, limit, question, source, then);
                   }),
-      m_renames(m_library, m_settings, m_shelf), m_picker(picker) {
+      m_renames(m_library, m_settings, m_shelf), m_duplicates(places.data + "/library.sqlite", m_library, m_shelf), m_picker(picker) {
     m_shelf.setSort(m_settings.value("sortOrder").toString(), m_settings.value("sortDescending").toBool());
     m_shelf.setRecentDays(m_settings.value("recentDays").toInt());
     m_shelf.setRoots(m_settings.value("sources").toStringList(), {});
@@ -149,13 +149,25 @@ Backend::Backend(const Places &places, FilePicker *picker, QObject *parent)
         emit loadedChanged();
     });
     connect(m_indexer, &Indexer::updated, this, [this](const QList<Paper> &papers) {
+        QList<Paper> fresh;
+        if (m_settings.value("tellDuplicates").toBool() && papers.size() <= 20)
+            std::ranges::copy_if(papers, std::back_inserter(fresh), [this](const Paper &paper) { return !m_shelf.paper(paper.path); });
         m_shelf.update(papers);
+        if (!fresh.isEmpty())
+            m_duplicates.arrived(fresh);
         nameTabs();
     });
     connect(m_indexer, &Indexer::removed, &m_shelf, &Shelf::remove);
+    connect(m_indexer, &Indexer::removed, &m_duplicates, &Duplicates::forget);
+    connect(&m_duplicates, &Duplicates::message, this, &Backend::message);
+    connect(&m_duplicates, &Duplicates::unwanted, this, &Backend::trashFiles);
+    connect(&m_duplicates, &Duplicates::twinArrived, this, [this](const QString &path, const QString &twin) {
+        emit message(tr("%1 is the same file as %2. Find duplicates (%3) to compare them.").arg(QFileInfo(path).fileName(), shortPath(twin), m_commands.keysOf("duplicates")));
+    });
     connect(m_indexer, &Indexer::moved, this, &Backend::follow);
     connect(m_indexer, &Indexer::renamed, &m_renames, &Renames::finished);
     connect(m_indexer, &Indexer::trashed, this, [this](int done, const QStringList &problems) {
+        loadTags();
         emit message(problems.isEmpty() ? tr("%Ln papers are in the trash.", "", done) : tr("Not everything went to the trash. %1").arg(problems.first()));
     });
     connect(&m_renames, &Renames::message, this, &Backend::message);
@@ -591,11 +603,11 @@ void Backend::follow(const QList<Move> &moves) {
     checkNotes();
 }
 
-void Backend::trash(const QString &path) {
+void Backend::trashFiles(const QList<Move> &spares) {
     for (int index = int(m_tabs.size()) - 1; index >= 0; --index)
-        if (qobject_cast<Document *>(m_tabs[index])->path() == path)
+        if (std::ranges::count(spares, qobject_cast<Document *>(m_tabs[index])->path(), &Move::from))
             closeTab(index);
-    m_indexer->interrupt([this, path] { m_indexer->trashFiles({path}, {}); });
+    m_indexer->interrupt([this, spares] { m_indexer->trashFiles(spares); });
 }
 
 void Backend::closeTab(int index) {

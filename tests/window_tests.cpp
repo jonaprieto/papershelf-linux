@@ -854,6 +854,62 @@ private slots:
         QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
     }
 
+    void copiesAreComparedAndTrashed() {
+        App app;
+        app.papers();
+        const QByteArray before = qgetenv("XDG_DATA_HOME");
+        QDir().mkpath(app.dir.filePath("home"));
+        qputenv("XDG_DATA_HOME", app.dir.filePath("home").toUtf8());
+        const auto restore = qScopeGuard([&] { before.isEmpty() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", before); });
+        QVERIFY(QFile::copy(app.shelf("sets.pdf"), app.shelf("logic/sets.pdf")));
+        writeSample(app.shelf("types (1).pdf"), {"Type Systems", "Per M", {{"Types have terms and more"}, {"A second page"}}});
+        app.start();
+        QSignalSpy said(app.backend.get(), &Backend::message);
+        app.backend->addSources({app.dir.filePath("shelf")});
+        QTRY_COMPARE(app.backend->shelf()->count(), 5);
+        QTRY_COMPARE(app.backend->stage(), "");
+        app.backend->changeTags(app.shelf("logic/sets.pdf"), {"thesis"}, {});
+        QVERIFY(app.open("logic/sets.pdf"));
+        app.backend->setCurrentIndex(-1);
+        said.clear();
+
+        app.press(Qt::Key_D, Qt::ControlModifier);
+        QTRY_VERIFY(app.shown("duplicatesPanel"));
+        auto *duplicates = app.backend->duplicates();
+        QTRY_VERIFY(!duplicates->working());
+        QCOMPARE(duplicates->count(), 2);
+        QCOMPARE(duplicates->identical(), 1);
+        const auto keeper = [&] { return duplicates->data(duplicates->index(0), Duplicates::Keeper).toString(); };
+        QTRY_COMPARE(app.popup("duplicates")->property("currentIndex").toInt(), 0);
+        QCOMPARE(keeper(), app.shelf("logic/sets.pdf"));
+        app.press(Qt::Key_Right);
+        QCOMPARE(keeper(), app.shelf("sets.pdf"));
+        app.click("trashOthers");
+        QTRY_VERIFY(!QFile::exists(app.shelf("logic/sets.pdf")));
+        QVERIFY(QFile::exists(app.dir.filePath("home/Trash/files/sets.pdf")));
+        QTRY_COMPARE(said.size(), 1);
+        QCOMPARE(said[0][0].toString(), "1 paper is in the trash.");
+        QCOMPARE(app.backend->tabs().size(), 0);
+        QCOMPARE(app.backend->shelf()->count(), 4);
+        QCOMPARE(app.backend->shelf()->details(app.shelf("sets.pdf"))["tags"].toStringList(), QStringList{"thesis"});
+        QTRY_COMPARE(duplicates->count(), 1);
+        app.press('n');
+        QTRY_COMPARE(duplicates->count(), 0);
+        QVERIFY(QFile::exists(app.shelf("types (1).pdf")));
+        duplicates->look();
+        QTRY_VERIFY(!duplicates->working());
+        QCOMPARE(duplicates->count(), 0);
+        QCOMPARE(duplicates->dismissed(), 1);
+        app.press(Qt::Key_Escape);
+        QTRY_VERIFY(!app.popup("duplicatesPanel")->property("visible").toBool());
+
+        said.clear();
+        QVERIFY(QFile::copy(app.shelf("sets.pdf"), app.shelf("logic/again.pdf")));
+        QTRY_COMPARE(said.size(), 1);
+        QVERIFY(said[0][0].toString().startsWith("again.pdf is the same file as "));
+        QVERIFY2(app.warnings.isEmpty(), qPrintable(app.warnings.join('\n')));
+    }
+
     void anAnswerIsKeptAsAReply() {
         App app;
         app.papers();

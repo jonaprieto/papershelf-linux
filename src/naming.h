@@ -40,6 +40,7 @@ namespace Naming {
 QStringList fields();
 QStringList unknown(const QString &pattern);
 QString withoutDate(const QString &stem, QString *date = nullptr);
+bool saysNothing(const QString &stem);
 QString safe(const QString &name);
 NewName propose(const Paper &paper, const QString &bibtex, const NameStyle &style, int copy = 1);
 QList<NewName> plan(const QList<Paper> &papers, const QHash<QString, KeptEntry> &kept, const NameStyle &style, bool all = false);

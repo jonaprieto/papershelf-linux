@@ -40,6 +40,7 @@ const QVariantMap &Settings::defaults() {
         {"followIgnore", true},
         {"indexText", true},
         {"recentDays", 14},
+        {"tellDuplicates", true},
 
         {"viewMode", "covers"},
         {"coverWidth", 170},

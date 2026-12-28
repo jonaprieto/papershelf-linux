@@ -105,6 +105,7 @@ QList<Commands::Command> Commands::table() {
         {"rename", library, "anywhere", tr("Rename this paper's file"), {"F2"}, "name file"},
         {"renameListed", library, "anywhere", tr("Rename the papers listed by a pattern"), {"Ctrl+F2"}, "names files batch tidy"},
         {"undoRename", library, "library", tr("Undo the last renaming"), {"Ctrl+Z"}, "names back restore"},
+        {"duplicates", library, "library", tr("Find duplicates"), {"Ctrl+D"}, "copies same twins clean"},
         {"trash", library, "library", tr("Move the paper to the trash"), {"Delete"}, "remove delete file"},
         {"showInFiles", library, "anywhere", tr("Show in the file manager"), {"Ctrl+Shift+R"}, "folder reveal location"},
         {"copyPath", library, "anywhere", tr("Copy the paper's path"), {}, "file location"},

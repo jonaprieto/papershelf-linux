@@ -148,6 +148,7 @@ Panel {
                     RowLayout { Btn { primary: true; text: qsTr("Add a folder"); onClicked: backend.pickFolder() } Btn { text: qsTr("Read them again"); onClicked: backend.rescan() } }
                     Heading { text: qsTr("What is read") }
                     Toggle { text: qsTr("Notice new and changed papers"); key: "watchSources" }
+                    Toggle { text: qsTr("Say when a new file is a copy of one you have"); key: "tellDuplicates" }
                     Toggle { text: qsTr("Skip what .gitignore skips"); key: "followIgnore" }
                     Toggle { text: qsTr("Search inside the papers"); detail: qsTr("%Ln papers can be searched now.", "", backend.textCount); key: "indexText" }
                     Number { text: qsTr("“Recently added” covers this many days"); key: "recentDays" }
@@ -185,7 +186,7 @@ Panel {
                     Repeater {
                         model: {
                             const s = panel.settings
-                            const watched = [s.namePattern, s.nameLetters, s.nameSeparator, s.nameNoSymbols, s.nameNoAccents, s.nameAscii, s.nameNoArticles, s.nameLongest, s.nameFolderDate, s.nameMetadataDate, s.nameFileDate]
+                            const watched = [backend.shelf.total, s.namePattern, s.nameLetters, s.nameSeparator, s.nameNoSymbols, s.nameNoAccents, s.nameAscii, s.nameNoArticles, s.nameLongest, s.nameFolderDate, s.nameMetadataDate, s.nameFileDate]
                             return panel.pane === "names" && watched ? backend.renames.sample(3) : []
                         }
                         delegate: ColumnLayout {

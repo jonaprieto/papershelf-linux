@@ -46,17 +46,18 @@ Item {
         else
             (across > 0) !== win.rightToLeft ? grid.moveCurrentIndexRight() : grid.moveCurrentIndexLeft()
     }
-    function size(bytes) { return bytes >= 1e6 ? qsTr("%1 MB").arg((bytes / 1e6).toLocaleString(Qt.locale(), 'f', 1)) : qsTr("%1 kB").arg(Math.max(1, Math.round(bytes / 1e3)).toLocaleString(Qt.locale(), 'f', 0)) }
 
     Connections {
         target: pane.shelf
         property real gridY: 0
         property real listY: 0
-        function onModelAboutToBeReset() { gridY = grid.contentY; listY = list.contentY; pane.keptPath = pane.selectedPath }
+        property int row: 0
+        function onModelAboutToBeReset() { row = pane.view.currentIndex; gridY = grid.contentY; listY = list.contentY; pane.keptPath = pane.selectedPath }
         function onModelReset() {
             pane.tick++
-            const row = Math.max(0, pane.shelf.rowOf(pane.keptPath))
-            grid.currentIndex = list.currentIndex = pane.shelf.count > 0 ? row : -1
+            const found = pane.shelf.rowOf(pane.keptPath)
+            const gone = found < 0 && pane.keptPath !== "" && !pane.shelf.details(pane.keptPath).path
+            grid.currentIndex = list.currentIndex = Math.min(pane.shelf.count - 1, gone ? row : Math.max(0, found))
             grid.contentY = Math.max(0, Math.min(gridY, grid.contentHeight - grid.height))
             list.contentY = Math.max(0, Math.min(listY, list.contentHeight - list.height))
         }
@@ -196,6 +197,7 @@ Item {
                 onClicked: backend.settings.sortDescending = !backend.settings.sortDescending
             }
             IconBtn { glyph: "quote"; tip: qsTr("Bibliography of these papers"); onClicked: win.run("viewBibliography") }
+            IconBtn { glyph: "copies"; tip: qsTr("Find duplicates"); onClicked: win.run("duplicates") }
             IconBtn { glyph: "rename"; tip: qsTr("Rename these papers"); onClicked: win.run("renameListed") }
             IconBtn { glyph: "grid"; chosen: pane.covers; tip: qsTr("Covers"); onClicked: pane.show("covers") }
             IconBtn { glyph: "list"; chosen: !pane.covers; tip: qsTr("List"); onClicked: pane.show("list") }
@@ -393,7 +395,7 @@ Item {
                         TagRow { room: pane.width * 0.24; tags: row.tags; visible: pane.width > 700 && tags.length > 0 }
                         Label { Layout.preferredWidth: 44; text: row.year > 0 ? row.year : ""; font.pixelSize: 12; opacity: 0.6; visible: pane.width > 520 }
                         Label { Layout.preferredWidth: 76; text: row.page > 1 ? row.page + " / " + row.pages : row.pages > 0 ? row.pages : ""; font.pixelSize: 12; opacity: 0.6; horizontalAlignment: Text.AlignRight; visible: pane.width > 600 }
-                        Label { Layout.preferredWidth: 64; text: pane.size(row.size); font.pixelSize: 12; opacity: 0.6; horizontalAlignment: Text.AlignRight; visible: pane.width > 700 }
+                        Label { Layout.preferredWidth: 64; text: win.size(row.size); font.pixelSize: 12; opacity: 0.6; horizontalAlignment: Text.AlignRight; visible: pane.width > 700 }
                     }
                     HoverHandler { id: rowHover }
                     TapHandler { onTapped: { list.currentIndex = row.index; list.forceActiveFocus() } onDoubleTapped: pane.openRow(row.index) }

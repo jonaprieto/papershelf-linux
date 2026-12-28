@@ -356,6 +356,20 @@ bool Library::forgetLastMoves() {
     return execute("DELETE FROM file_moves WHERE batch = (SELECT max(batch) FROM file_moves)");
 }
 
+QStringList Library::dismissedDuplicates() {
+    QStringList out;
+    Statement rows(*this, "SELECT group_id FROM dismissed_duplicates");
+    while (rows.next())
+        out.append(rows.text(0));
+    return out;
+}
+
+bool Library::dismissDuplicates(const QString &group) {
+    return Statement(*this, "INSERT OR IGNORE INTO dismissed_duplicates(group_id, dismissed_at) VALUES(?, ?)").bind(group).bind(now()).run();
+}
+
+bool Library::forgetDismissed() { return execute("DELETE FROM dismissed_duplicates"); }
+
 bool Library::inherit(const QString &keeper, const QString &spare) {
     const QString to = documentAt(keeper);
     const QString from = documentAt(spare);

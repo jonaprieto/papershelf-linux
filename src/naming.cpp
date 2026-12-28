@@ -141,17 +141,6 @@ QString titleCase(QString text) {
     return text;
 }
 
-bool saysNothing(const QString &stem) {
-    static const QSet<QString> generic{"document", "documento", "doc", "docs", "file", "archivo", "scan", "scanned", "escaneo", "escaneado", "untitled", "sintitulo", "pdf",
-                                       "download", "downloaded", "descarga", "descargado", "image", "img", "new", "nuevo", "copy", "copia",
-                                       "paper", "main", "article", "articulo", "artículo", "fulltext"};
-    QString letters;
-    for (const QChar c : stem)
-        if (c.isLetter())
-            letters += c.toLower();
-    return letters.isEmpty() || generic.contains(letters);
-}
-
 struct Folder {
     QString date;
     QString name;
@@ -264,6 +253,17 @@ QString withoutDate(const QString &stem, QString *date) {
     return out;
 }
 
+bool saysNothing(const QString &stem) {
+    static const QSet<QString> generic{"document", "documento", "doc", "docs", "file", "archivo", "scan", "scanned", "escaneo", "escaneado", "untitled", "sintitulo", "pdf",
+                                       "download", "downloaded", "descarga", "descargado", "image", "img", "new", "nuevo", "copy", "copia",
+                                       "paper", "main", "article", "articulo", "artículo", "fulltext"};
+    QString letters;
+    for (const QChar c : stem)
+        if (c.isLetter())
+            letters += c.toLower();
+    return letters.isEmpty() || generic.contains(letters);
+}
+
 QString safe(const QString &name) {
     QString stem = name.endsWith(".pdf", Qt::CaseInsensitive) ? name.chopped(4) : name;
     for (QChar &c : stem)
@@ -291,7 +291,7 @@ NewName propose(const Paper &paper, const QString &bibtex, const NameStyle &styl
     QString date;
     QString name = withoutDate(stem, &date);
     const Folder folder = folderOf(paper);
-    if (saysNothing(name) && !folder.name.isEmpty())
+    if (Naming::saysNothing(name) && !folder.name.isEmpty())
         name = name.isEmpty() ? folder.name : folder.name + '-' + name;
 
     const QString year = known(paper.edited && paper.year ? QString::number(paper.year) : QString(), cited("year", "date").left(4));

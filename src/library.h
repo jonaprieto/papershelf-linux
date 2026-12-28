@@ -86,6 +86,9 @@ public:
     QStringList moveFiles(const QList<Move> &moves, QList<Move> *done, bool keepLog = true);
     QList<Move> lastMoves();
     bool forgetLastMoves();
+    QStringList dismissedDuplicates();
+    bool dismissDuplicates(const QString &group);
+    bool forgetDismissed();
     bool inherit(const QString &keeper, const QString &spare);
 
     bool saveText(const QString &documentId, const QString &markdown);

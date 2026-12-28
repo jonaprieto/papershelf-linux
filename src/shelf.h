@@ -76,6 +76,7 @@ public:
 
     const Paper *paper(const QString &path) const;
     QList<Paper> shown() const;
+    const QList<Paper> &papers() const { return m_papers; }
     Q_INVOKABLE QVariantMap at(int row) const;
     Q_INVOKABLE QVariantMap details(const QString &path) const;
     Q_INVOKABLE int rowOf(const QString &path) const;

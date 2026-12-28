@@ -36,6 +36,7 @@ Item {
         "check": "M5 12.5 L10 17.5 L19 7.5",
         "split": "M4 5 H20 V19 H4 Z M12 5 V19",
         "quote": "M4 17 V11 C4 8 6 6.5 9 6 M4 11.5 H9 V17 H4 M14 17 V11 C14 8 16 6.5 19 6 M14 11.5 H19 V17 H14",
+        "copies": "M8 4 H19 V16 H8 Z M5 8 V20 H16",
         "rename": "M3 8 H13 M3 16 H13 M17 5 H15 M19 5 H21 M18 5 V19 M17 19 H15 M19 19 H21 M3 8 V16 M21 8 V16",
         "undo": "M8 5 L4 9 L8 13 M4 9 H14 A5 5 0 0 1 14 19 H9"
     })

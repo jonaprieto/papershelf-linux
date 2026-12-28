@@ -96,7 +96,7 @@ public slots:
     void rescan();
     void moveFiles(const QList<Move> &moves);
     void undoMoves();
-    void trashFiles(const QStringList &paths, const QString &keeper);
+    void trashFiles(const QList<Move> &spares);
 
 signals:
     void loaded(const QList<Paper> &papers);

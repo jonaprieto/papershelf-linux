@@ -20,7 +20,7 @@ ApplicationWindow {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property bool reading: backend.current !== null
-    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || citationPanel.visible || bibliography.visible || renamePanel.visible || meanings.visible || question.visible
+    readonly property bool blocked: finder.visible || shortcuts.visible || settingsPanel.visible || askPanel.visible || detailsPanel.visible || tagPanel.visible || citationPanel.visible || bibliography.visible || renamePanel.visible || duplicatesPanel.visible || meanings.visible || question.visible
     readonly property bool typing: activeFocusItem !== null && activeFocusItem["cursorPosition"] !== undefined && activeFocusItem["readOnly"] !== true
     readonly property PageView reader: readerPane.active
     readonly property alias rails: readerPane
@@ -55,6 +55,7 @@ ApplicationWindow {
         return theme.colors[["yellow", "blue", "green", "cyan", "red", "magenta"][hash % 6]] || theme.accent
     }
     function confirm(text, action, then) { question.text = text; question.action = action; question.then = then; question.open() }
+    function size(bytes) { return bytes >= 1e6 ? qsTr("%1 MB").arg((bytes / 1e6).toLocaleString(Qt.locale(), 'f', 1)) : qsTr("%1 kB").arg(Math.max(1, Math.round(bytes / 1e3)).toLocaleString(Qt.locale(), 'f', 0)) }
     function undoRename() {
         backend.renames.countUndoable()
         const papers = backend.renames.undoable
@@ -184,6 +185,7 @@ ApplicationWindow {
         case "saveBibliography": if (!bibliography.visible) backend.citations.gather(); backend.exportBibliography(); break
         case "rename": if (path !== "") renamePanel.show(path); break
         case "renameListed": renamePanel.show(""); break
+        case "duplicates": duplicatesPanel.show(); break
         case "undoRename": undoRename(); break
         case "trash": if (path !== "") trash(path); break
         case "showInFiles": if (path !== "") backend.showInFiles(path); break
@@ -305,6 +307,7 @@ ApplicationWindow {
     DetailsPanel { id: detailsPanel; objectName: "details" }
     BibliographyPanel { id: bibliography; objectName: "bibliographyPanel" }
     RenamePanel { id: renamePanel; objectName: "renamePanel" }
+    DuplicatesPanel { id: duplicatesPanel; objectName: "duplicatesPanel" }
     CitationPanel { id: citationPanel; objectName: "citationPanel" }
     TagPanel { id: tagPanel; objectName: "tagPanel" }
     MeaningsPanel { id: meanings; objectName: "meanings"; doc: win.paper }

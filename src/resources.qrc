@@ -9,6 +9,7 @@
         <file alias="CitationPanel.qml">CitationPanel.qml</file>
         <file alias="ContentsRail.qml">ContentsRail.qml</file>
         <file alias="DetailsPanel.qml">DetailsPanel.qml</file>
+        <file alias="DuplicatesPanel.qml">DuplicatesPanel.qml</file>
         <file alias="Field.qml">Field.qml</file>
         <file alias="Glyph.qml">Glyph.qml</file>
         <file alias="IconBtn.qml">IconBtn.qml</file>
