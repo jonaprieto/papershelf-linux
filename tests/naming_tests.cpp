@@ -23,13 +23,6 @@ class NamingTests : public QObject {
         return Naming::propose(paper, bibtex, style).to;
     }
 
-    static void put(const QString &path, const QByteArray &bytes = "x") {
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(bytes);
-    }
-
     static QByteArray read(const QString &path) {
         QFile file(path);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray("missing");
@@ -117,7 +110,7 @@ private slots:
         QTemporaryDir dir;
         const QString root = QDir(dir.path()).canonicalPath();
         for (const char *file : {"a.pdf", "b.pdf", "c.pdf", "order.pdf", "order-3-notes.md"})
-            put(root + '/' + file);
+            write(root + '/' + file, "x");
         QList<Paper> papers;
         for (const char *file : {"a.pdf", "b.pdf", "c.pdf", "order.pdf"}) {
             Paper next = paper(root + '/' + file, "Order");
@@ -140,13 +133,13 @@ private slots:
     void aMoveNeverReplacesAnything() {
         QTemporaryDir dir;
         const QString root = dir.path();
-        put(root + "/a.pdf", "A");
-        put(root + "/a-notes.md", "notes of a");
-        put(root + "/b.pdf", "B");
+        write(root + "/a.pdf", "A");
+        write(root + "/a-notes.md", "notes of a");
+        write(root + "/b.pdf", "B");
         QVERIFY(!Files::move(root + "/a.pdf", root + "/b.pdf").isEmpty());
         QCOMPARE(read(root + "/b.pdf"), "B");
         QCOMPARE(read(root + "/a.pdf"), "A");
-        put(root + "/c-notes.md", "older notes");
+        write(root + "/c-notes.md", "older notes");
         QVERIFY(!Files::move(root + "/a.pdf", root + "/c.pdf").isEmpty());
         QCOMPARE(read(root + "/c-notes.md"), "older notes");
         QCOMPARE(Files::move(root + "/a.pdf", root + "/d.pdf"), QString());
@@ -166,13 +159,13 @@ private slots:
         for (int i = 0; i < 150; ++i) {
             Paper next = paper(root + QStringLiteral("/%1.pdf").arg(i), QStringLiteral("T%1").arg(i));
             next.root = root;
-            put(next.path, QByteArray::number(i));
+            write(next.path, QByteArray::number(i));
             QVERIFY(!library.ensureDocument(next).isEmpty());
             QVERIFY(library.saveFacts(next));
             moves.append({next.path, root + QStringLiteral("/new-%1.pdf").arg(i)});
         }
         QVERIFY(library.changeTags(moves[3].from, {"kept"}, {}));
-        put(moves[7].to, "in the way");
+        write(moves[7].to, "in the way");
         QList<Move> done;
         QCOMPARE(library.moveFiles(moves, &done).size(), 1);
         QCOMPARE(done.size(), 149);

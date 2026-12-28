@@ -10,16 +10,9 @@
 class ScannerTests : public QObject {
     Q_OBJECT
 
-    static void write(const QString &path, const QByteArray &bytes) {
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(bytes);
-    }
-
     static void pdf(const QString &path, const QString &title = "T", const QString &line = "words") {
         QDir().mkpath(QFileInfo(path).absolutePath());
-        QVERIFY(writeSample(path, {title, "A", {{line}}}));
+        writeSample(path, {title, "A", {{line}}});
     }
 
     static QStringList names(const Walk &walk, const QString &root) {

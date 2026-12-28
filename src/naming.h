@@ -39,6 +39,7 @@ namespace Naming {
 
 QStringList fields();
 QStringList unknown(const QString &pattern);
+QString withoutAccents(const QString &text);
 QString withoutDate(const QString &stem, QString *date = nullptr);
 bool saysNothing(const QString &stem);
 QString safe(const QString &name);

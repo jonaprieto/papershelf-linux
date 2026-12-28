@@ -261,7 +261,7 @@ private slots:
         std::atomic<int> read = 0;
         for (int i = 0; i < 160; ++i) {
             const QString path = dir.filePath(QStringLiteral("%1.pdf").arg(i));
-            QVERIFY(writeSample(path, sample));
+            writeSample(path, sample);
             pool.start([path, &read] {
                 PdfFile file;
                 file.open(path);

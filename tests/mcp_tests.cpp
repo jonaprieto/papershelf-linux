@@ -88,7 +88,7 @@ private slots:
                     .toString()
                     .endsWith("shelf/logic-order.pdf"));
         const QString outside = shelf.dir.filePath("outside.pdf");
-        QVERIFY(writeSample(outside, {"X", "Y", {{"z"}}}));
+        writeSample(outside, {"X", "Y", {{"z"}}});
         QVERIFY(shelf.call("propose_file_changes", {{"names", QJsonArray{QJsonObject{{"document", outside}, {"name", "a"}}}}})["error"]
                     .toString()
                     .contains("not in the library"));

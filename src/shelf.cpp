@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <numeric>
 
+#include "naming.h"
+
 namespace {
 
 double sizeNumber(QString text) {
@@ -25,13 +27,7 @@ double sizeNumber(QString text) {
     return text.toDouble() * scale;
 }
 
-QString folded(const QString &text) {
-    QString out;
-    for (const QChar c : text.normalized(QString::NormalizationForm_D))
-        if (c.category() != QChar::Mark_NonSpacing)
-            out.append(c.toCaseFolded());
-    return out;
-}
+QString folded(const QString &text) { return Naming::withoutAccents(text).toCaseFolded(); }
 
 } // namespace
 

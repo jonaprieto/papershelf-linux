@@ -131,24 +131,7 @@ Item {
                     Menu {
                         id: colourMenu
                         Repeater {
-                            model: [
-                                {
-                                    id: "normal",
-                                    text: qsTr("Normal")
-                                },
-                                {
-                                    id: "sepia",
-                                    text: qsTr("Sepia")
-                                },
-                                {
-                                    id: "tint",
-                                    text: qsTr("Dark tint")
-                                },
-                                {
-                                    id: "night",
-                                    text: qsTr("White on black")
-                                }
-                            ]
+                            model: Look.pageColours
                             delegate: MenuItem {
                                 required property var modelData
                                 text: modelData.text

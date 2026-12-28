@@ -24,13 +24,6 @@ class CoreTests : public QObject {
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     }
 
-    static void write(const QString &path, const QByteArray &contents) {
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(contents);
-    }
-
     static void script(const QString &path, const QByteArray &body) {
         write(path, "#!/bin/bash\n" + body);
         QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
@@ -331,7 +324,7 @@ private slots:
     void coversAreKeptOnDisk() {
         QTemporaryDir dir;
         const QString pdf = dir.filePath("a.pdf");
-        QVERIFY(writeSample(pdf, {}));
+        writeSample(pdf, {});
         const QImage first = CoverImages::cover(dir.path(), pdf, "1");
         QVERIFY(!first.isNull());
         QVERIFY(QFile::exists(CoverImages::fileFor(dir.path(), pdf, "1")));
@@ -343,7 +336,7 @@ private slots:
     void markingUndoingAndNotes() {
         QTemporaryDir dir;
         const QString pdf = QDir(dir.path()).canonicalPath() + "/paper.pdf";
-        QVERIFY(writeSample(pdf, {.title = "T", .pages = {{"Mark these words now", "and the next line"}, {"Second page"}}}));
+        writeSample(pdf, {.title = "T", .pages = {{"Mark these words now", "and the next line"}, {"Second page"}}});
         Backend backend(places(dir));
         backend.settings()->set("markAuthor", "Ada");
         backend.start();
@@ -405,7 +398,7 @@ private slots:
     void aSelectionOverTwoPagesMakesTwoMarks() {
         QTemporaryDir dir;
         const QString pdf = QDir(dir.path()).canonicalPath() + "/two.pdf";
-        QVERIFY(writeSample(pdf, {.pages = {{"ends here"}, {"starts there"}}}));
+        writeSample(pdf, {.pages = {{"ends here"}, {"starts there"}}});
         Backend backend(places(dir));
         backend.tabs()->open(pdf);
         Document *document = backend.tabs()->current();
@@ -424,13 +417,13 @@ private slots:
     void anotherProgramsChangeIsReadAgain() {
         QTemporaryDir dir;
         const QString pdf = QDir(dir.path()).canonicalPath() + "/live.pdf";
-        QVERIFY(writeSample(pdf, {}));
+        writeSample(pdf, {});
         Backend backend(places(dir));
         backend.tabs()->open(pdf);
         Document *document = backend.tabs()->current();
         QTRY_VERIFY(document->ready());
         QSignalSpy changed(document, &Document::changedOnDisk);
-        QVERIFY(writeSample(pdf, {.pages = {{"One"}, {"Two"}, {"Three"}}}));
+        writeSample(pdf, {.pages = {{"One"}, {"Two"}, {"Three"}}});
         QTRY_COMPARE(document->pageCount(), 3);
         QCOMPARE(changed.size(), 1);
         QVERIFY(select(document, "Two", 1));
@@ -443,7 +436,7 @@ private slots:
     void closingRightAfterMarkingKeepsTheMark() {
         QTemporaryDir dir;
         const QString pdf = QDir(dir.path()).canonicalPath() + "/quick.pdf";
-        QVERIFY(writeSample(pdf, {.pages = {{"Do not lose me"}}}));
+        writeSample(pdf, {.pages = {{"Do not lose me"}}});
         {
             Backend backend(places(dir));
             backend.tabs()->open(pdf);
@@ -461,7 +454,7 @@ private slots:
         QTemporaryDir dir;
         const QString root = QDir(dir.path()).canonicalPath() + "/shelf";
         QDir().mkpath(root);
-        QVERIFY(writeSample(root + "/find.pdf", {.title = "Finding", .pages = {{"alpha"}, {"beta"}, {"alpha beta"}}}));
+        writeSample(root + "/find.pdf", {.title = "Finding", .pages = {{"alpha"}, {"beta"}, {"alpha beta"}}});
         {
             Backend backend(places(dir));
             backend.start();
@@ -498,7 +491,7 @@ private slots:
     void aSecondStartHandsItsFilesOver() {
         QTemporaryDir dir;
         const QString pdf = QDir(dir.path()).canonicalPath() + "/again.pdf";
-        QVERIFY(writeSample(pdf, {}));
+        writeSample(pdf, {});
         Backend backend(places(dir));
         const QString name = dir.filePath("socket");
         QVERIFY(!Instance::handOver(name, {pdf}));

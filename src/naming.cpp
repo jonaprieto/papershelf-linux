@@ -90,14 +90,6 @@ QString clipBytes(QString text, qsizetype most) {
     return text;
 }
 
-QString folded(const QString &text) {
-    QString out;
-    for (const QChar c : text.normalized(QString::NormalizationForm_D))
-        if (c.category() != QChar::Mark_NonSpacing)
-            out += c;
-    return out.normalized(QString::NormalizationForm_C);
-}
-
 QString withoutArticles(QString text) {
     static const QSet<QString> articles{"the", "a",   "an",  "el",  "la",  "los", "las", "un", "una", "unos", "unas",
                                         "le",  "les", "der", "die", "das", "il",  "lo",  "o",  "os",  "as"};
@@ -110,7 +102,7 @@ QString withoutArticles(QString text) {
 }
 
 QString tidy(const QString &raw, const NameStyle &style) {
-    QString text = style.noAccents ? folded(raw) : raw.normalized(QString::NormalizationForm_C);
+    QString text = style.noAccents ? Naming::withoutAccents(raw) : raw.normalized(QString::NormalizationForm_C);
     if (style.letters == "lower")
         text = text.toLower();
     else if (style.letters == "upper")
@@ -228,6 +220,14 @@ QStringList unknown(const QString &pattern) {
                 out.append(text);
     }
     return out;
+}
+
+QString withoutAccents(const QString &text) {
+    QString out;
+    for (const QChar c : text.normalized(QString::NormalizationForm_D))
+        if (c.category() != QChar::Mark_NonSpacing)
+            out += c;
+    return out.normalized(QString::NormalizationForm_C);
 }
 
 QString withoutDate(const QString &stem, QString *date) {

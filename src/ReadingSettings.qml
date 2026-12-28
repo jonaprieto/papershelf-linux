@@ -28,24 +28,7 @@ SettingsPage {
     SettingLine {
         text: qsTr("Page colour")
         Choice {
-            model: [
-                {
-                    id: "normal",
-                    text: qsTr("Normal")
-                },
-                {
-                    id: "sepia",
-                    text: qsTr("Sepia")
-                },
-                {
-                    id: "tint",
-                    text: qsTr("Dark tint")
-                },
-                {
-                    id: "night",
-                    text: qsTr("White on black")
-                }
-            ]
+            model: Look.pageColours
             value: backend.settings.pageColour
             onPicked: id => backend.settings.pageColour = id
         }

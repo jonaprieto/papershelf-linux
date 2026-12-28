@@ -17,13 +17,6 @@
 
 namespace {
 
-void write(const QString &path, const QByteArray &contents) {
-    QDir().mkpath(QFileInfo(path).absolutePath());
-    QFile file(path);
-    QVERIFY(file.open(QIODevice::WriteOnly));
-    file.write(contents);
-}
-
 QQuickItem *item(QQuickItem *from, const QString &name) {
     for (auto *child : from->childItems()) {
         if (child->objectName() == name)
@@ -113,6 +106,10 @@ struct App {
         QVERIFY2(settled, qPrintable(name));
         QTest::mouseClick(window, Qt::LeftButton, {}, last);
     }
+    bool shelved(int papers = 3) const {
+        backend->addSources({dir.filePath("shelf")});
+        return QTest::qWaitFor([&] { return backend->shelf()->count() == papers && backend->stage().isEmpty(); });
+    }
     bool open(const QString &name) const {
         backend->tabs()->open(shelf(name));
         return QTest::qWaitFor([&] { return backend->tabs()->current() && backend->tabs()->current()->ready(); });
@@ -179,8 +176,7 @@ private slots:
         App app;
         app.papers();
         app.start();
-        app.backend->addSources({app.dir.filePath("shelf")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QVERIFY(app.shelved());
         QVERIFY(!app.at("empty")->isVisible());
         app.press(Qt::Key_2, Qt::ControlModifier);
         QTRY_COMPARE(app.at("list")->property("count").toInt(), 3);
@@ -384,8 +380,7 @@ private slots:
         App app;
         app.papers();
         app.start();
-        app.backend->addSources({app.dir.filePath("shelf")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QVERIFY(app.shelved());
         app.press(Qt::Key_2, Qt::ControlModifier);
         QTRY_COMPARE(app.at("list")->property("count").toInt(), 3);
         app.at("list")->forceActiveFocus();
@@ -444,8 +439,7 @@ private slots:
         }
         write(app.shelf("pointer.pdf"), "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 9\n");
         app.start();
-        app.backend->addSources({app.shelf("")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 5);
+        QVERIFY(app.shelved(5));
         QTRY_COMPARE_WITH_TIMEOUT(app.at("cover slide.pdf")->property("status").toInt(), 1, 5000);
         QTRY_COMPARE(app.at("cover slide.pdf")->property("fillMode").toInt(), 1);
         QTRY_COMPARE(app.at("cover sets.pdf")->property("fillMode").toInt(), 2);
@@ -577,9 +571,7 @@ private slots:
         App app;
         app.papers();
         app.start();
-        app.backend->addSources({app.dir.filePath("shelf")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 3);
-        QTRY_COMPARE(app.backend->stage(), "");
+        QVERIFY(app.shelved());
         const QString path = app.at("grid")->property("currentIndex").toInt() >= 0
                                  ? app.backend->shelf()->at(app.at("grid")->property("currentIndex").toInt())["path"].toString()
                                  : QString();
@@ -689,8 +681,7 @@ private slots:
         App app;
         app.papers();
         app.start();
-        app.backend->addSources({app.dir.filePath("shelf")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 3);
+        QVERIFY(app.shelved());
         QVERIFY(app.open("sets.pdf"));
         app.press(Qt::Key_Escape);
         QTRY_COMPARE(app.backend->tabs()->currentIndex(), -1);
@@ -756,9 +747,7 @@ private slots:
         });
         app.backend->citations()->setPause(1);
         QSignalSpy said(app.backend.get(), &Backend::message);
-        app.backend->addSources({app.dir.filePath("shelf")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 3);
-        QTRY_COMPARE(app.backend->stage(), "");
+        QVERIFY(app.shelved());
         QVERIFY(app.open("logic/order.pdf"));
         QTRY_VERIFY(app.at("pages")->hasActiveFocus());
 
@@ -811,9 +800,7 @@ private slots:
         App app;
         app.papers();
         app.start();
-        app.backend->addSources({app.dir.filePath("shelf")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 3);
-        QTRY_COMPARE(app.backend->stage(), "");
+        QVERIFY(app.shelved());
         QSignalSpy said(app.backend.get(), &Backend::message);
         QVERIFY(app.open("sets.pdf"));
         QVERIFY(app.drag("have elements"));
@@ -875,9 +862,7 @@ private slots:
         App app;
         app.papers();
         app.start();
-        app.backend->addSources({app.dir.filePath("shelf")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 3);
-        QTRY_COMPARE(app.backend->stage(), "");
+        QVERIFY(app.shelved());
         QVERIFY(app.open("sets.pdf"));
         app.backend->changeTags(app.shelf("sets.pdf"), {"logic"}, {});
         const Places places{app.dir.filePath("data"), app.dir.filePath("config"), app.dir.filePath("cache"), {}};
@@ -911,9 +896,7 @@ private slots:
         writeSample(app.shelf("types (1).pdf"), {"Type Systems", "Per M", {{"Types have terms and more"}, {"A second page"}}});
         app.start();
         QSignalSpy said(app.backend.get(), &Backend::message);
-        app.backend->addSources({app.dir.filePath("shelf")});
-        QTRY_COMPARE(app.backend->shelf()->count(), 5);
-        QTRY_COMPARE(app.backend->stage(), "");
+        QVERIFY(app.shelved(5));
         app.backend->changeTags(app.shelf("logic/sets.pdf"), {"thesis"}, {});
         QVERIFY(app.open("logic/sets.pdf"));
         app.backend->tabs()->setCurrentIndex(-1);

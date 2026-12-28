@@ -1,8 +1,17 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QStringList>
+
+inline void write(const QString &path, const QByteArray &bytes) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size())
+        qFatal("%s could not be written", qPrintable(path));
+}
 
 struct Sample {
     QString title = {};
@@ -12,7 +21,7 @@ struct Sample {
     bool shaded = false;
 };
 
-inline bool writeSample(const QString &path, const Sample &sample) {
+inline void writeSample(const QString &path, const Sample &sample) {
     QByteArray out = "%PDF-1.7\n";
     QList<qsizetype> offsets;
     auto object = [&](const QByteArray &body) {
@@ -51,6 +60,5 @@ inline bool writeSample(const QString &path, const Sample &sample) {
         out += QByteArray::number(offset).rightJustified(10, '0') + " 00000 n \n";
     out += "trailer\n<< /Size " + QByteArray::number(offsets.size() + 1) + " /Root 1 0 R /Info 4 0 R >>\nstartxref\n" +
            QByteArray::number(table) + "\n%%EOF\n";
-    QFile file(path);
-    return file.open(QIODevice::WriteOnly) && file.write(out) == out.size();
+    write(path, out);
 }

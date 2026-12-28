@@ -19,4 +19,23 @@ QtObject {
     readonly property color foundHere: "#ff8c00"
     readonly property color selection: "#3b82f6"
     readonly property color inkOnMark: "#202020"
+
+    readonly property var pageColours: [
+        {
+            id: "normal",
+            text: qsTr("Normal")
+        },
+        {
+            id: "sepia",
+            text: qsTr("Sepia")
+        },
+        {
+            id: "tint",
+            text: qsTr("Dark tint")
+        },
+        {
+            id: "night",
+            text: qsTr("White on black")
+        }
+    ]
 }
