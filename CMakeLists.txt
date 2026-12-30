@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(papershelf VERSION 0.4.1 LANGUAGES CXX)
+project(papershelf VERSION 0.4.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -46,8 +46,8 @@ include(GNUInstallDirs)
 install(TARGETS papershelf RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/papershelf.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 # Omarchy's icon set puts a link here, drawn in the theme's colours; keep it.
-install(CODE "set(icons \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps\")
-if(NOT IS_SYMLINK \"\${icons}/papershelf.svg\")
+install(CODE "set(icons \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps\")
+if(NOT IS_SYMLINK \"\$ENV{DESTDIR}\${icons}/papershelf.svg\")
   file(INSTALL \"${CMAKE_SOURCE_DIR}/share/papershelf.svg\" DESTINATION \"\${icons}\")
 endif()")
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/papershelf)
